@@ -24,7 +24,7 @@ output "authentication_method_policy_microsoft_authenticator" {
 }
 
 output "authentication_method_policy_email" {
-  value       = try(msgraph_update_resource.entra_authentication_method_policy_email_update.output.all, null)
+  value       = try(msgraph_update_resource.entra_authentication_method_configuration_update["email"].output.all, null)
   description = "The tenant's email authentication method confiugration."
 }
 
@@ -39,7 +39,7 @@ output "authentication_method_policy_software_oath" {
 }
 
 output "authentication_method_policy_qr_code_pin" {
-  value       = try(msgraph_update_resource.entra_authentication_method_policy_qr_code_pin_update.output.all, null)
+  value       = try(msgraph_update_resource.entra_authentication_method_configuration_update["qr_code_pin"].output.all, null)
   description = "The tenant's QR code PIN authentication method configuration."
 }
 

@@ -67,7 +67,7 @@ run "test_enabled_maps_to_enabled_state" {
     error_message = "Microsoft Authenticator should be sent with state enabled"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_email_update.body.state == "enabled"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["email"].body.state == "enabled"
     error_message = "Email OTP should be sent with state enabled"
   }
   assert {
@@ -83,7 +83,7 @@ run "test_enabled_maps_to_enabled_state" {
     error_message = "SMS should be sent with state enabled"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_qr_code_pin_update.body.state == "enabled"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["qr_code_pin"].body.state == "enabled"
     error_message = "QR code PIN should be sent with state enabled"
   }
 }
@@ -108,7 +108,7 @@ run "test_disabled_maps_to_disabled_state" {
     error_message = "Microsoft Authenticator should be sent with state disabled"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_email_update.body.state == "disabled"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["email"].body.state == "disabled"
     error_message = "Email OTP should be sent with state disabled"
   }
   assert {
@@ -124,7 +124,7 @@ run "test_disabled_maps_to_disabled_state" {
     error_message = "SMS should be sent with state disabled"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_qr_code_pin_update.body.state == "disabled"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["qr_code_pin"].body.state == "disabled"
     error_message = "QR code PIN should be sent with state disabled"
   }
 }
@@ -143,7 +143,7 @@ run "test_default_state_when_method_omitted" {
     error_message = "Microsoft Authenticator should default to enabled"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_email_update.body.state == "disabled"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["email"].body.state == "disabled"
     error_message = "Email OTP should default to disabled"
   }
   assert {
@@ -163,7 +163,7 @@ run "test_default_state_when_method_omitted" {
     error_message = "SMS should have no include or exclude targets by default"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_qr_code_pin_update.body.state == "disabled"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["qr_code_pin"].body.state == "disabled"
     error_message = "QR code PIN should default to disabled"
   }
 }
@@ -181,11 +181,11 @@ run "test_odata_type_and_url" {
     error_message = "Microsoft Authenticator @odata.type is wrong"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_email_update.url == "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/email"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["email"].url == "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/email"
     error_message = "Email OTP URL is wrong"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_email_update.body["@odata.type"] == "#microsoft.graph.emailAuthenticationMethodConfiguration"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["email"].body["@odata.type"] == "#microsoft.graph.emailAuthenticationMethodConfiguration"
     error_message = "Email OTP @odata.type is wrong"
   }
   assert {
@@ -213,11 +213,11 @@ run "test_odata_type_and_url" {
     error_message = "SMS @odata.type is wrong"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_qr_code_pin_update.url == "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/qrCodePin"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["qr_code_pin"].url == "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/qrCodePin"
     error_message = "QR code PIN URL is wrong"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_qr_code_pin_update.body["@odata.type"] == "#microsoft.graph.qrCodePinAuthenticationMethodConfiguration"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["qr_code_pin"].body["@odata.type"] == "#microsoft.graph.qrCodePinAuthenticationMethodConfiguration"
     error_message = "QR code PIN @odata.type is wrong"
   }
 }
@@ -229,19 +229,19 @@ run "test_group_targets" {
 
   # Email OTP
   assert {
-    condition     = [for t in msgraph_update_resource.entra_authentication_method_policy_email_update.body.includeTargets : t.id] == ["11111111-2222-3333-4444-555555555555", "66666666-7777-8888-9999-000000000000"]
+    condition     = [for t in msgraph_update_resource.entra_authentication_method_configuration_update["email"].body.includeTargets : t.id] == ["11111111-2222-3333-4444-555555555555", "66666666-7777-8888-9999-000000000000"]
     error_message = "Email OTP should have one include target per included group, in order"
   }
   assert {
-    condition     = alltrue([for t in msgraph_update_resource.entra_authentication_method_policy_email_update.body.includeTargets : t.targetType == "group" && t.isRegistrationRequired == false])
+    condition     = alltrue([for t in msgraph_update_resource.entra_authentication_method_configuration_update["email"].body.includeTargets : t.targetType == "group" && t.isRegistrationRequired == false])
     error_message = "Email OTP include targets should be groups with registration not required"
   }
   assert {
-    condition     = [for t in msgraph_update_resource.entra_authentication_method_policy_email_update.body.excludeTargets : t.id] == ["aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"]
+    condition     = [for t in msgraph_update_resource.entra_authentication_method_configuration_update["email"].body.excludeTargets : t.id] == ["aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"]
     error_message = "Email OTP should have one exclude target per excluded group"
   }
   assert {
-    condition     = alltrue([for t in msgraph_update_resource.entra_authentication_method_policy_email_update.body.excludeTargets : t.targetType == "group" && t.isRegistrationRequired == false])
+    condition     = alltrue([for t in msgraph_update_resource.entra_authentication_method_configuration_update["email"].body.excludeTargets : t.targetType == "group" && t.isRegistrationRequired == false])
     error_message = "Email OTP exclude targets should be groups with registration not required"
   }
 
@@ -283,19 +283,19 @@ run "test_group_targets" {
 
   # QR code PIN
   assert {
-    condition     = [for t in msgraph_update_resource.entra_authentication_method_policy_qr_code_pin_update.body.includeTargets : t.id] == ["11111111-2222-3333-4444-555555555555", "66666666-7777-8888-9999-000000000000"]
+    condition     = [for t in msgraph_update_resource.entra_authentication_method_configuration_update["qr_code_pin"].body.includeTargets : t.id] == ["11111111-2222-3333-4444-555555555555", "66666666-7777-8888-9999-000000000000"]
     error_message = "QR code PIN should have one include target per included group, in order"
   }
   assert {
-    condition     = alltrue([for t in msgraph_update_resource.entra_authentication_method_policy_qr_code_pin_update.body.includeTargets : t.targetType == "group" && t.isRegistrationRequired == false])
+    condition     = alltrue([for t in msgraph_update_resource.entra_authentication_method_configuration_update["qr_code_pin"].body.includeTargets : t.targetType == "group" && t.isRegistrationRequired == false])
     error_message = "QR code PIN include targets should be groups with registration not required"
   }
   assert {
-    condition     = [for t in msgraph_update_resource.entra_authentication_method_policy_qr_code_pin_update.body.excludeTargets : t.id] == ["aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"]
+    condition     = [for t in msgraph_update_resource.entra_authentication_method_configuration_update["qr_code_pin"].body.excludeTargets : t.id] == ["aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"]
     error_message = "QR code PIN should have one exclude target per excluded group"
   }
   assert {
-    condition     = alltrue([for t in msgraph_update_resource.entra_authentication_method_policy_qr_code_pin_update.body.excludeTargets : t.targetType == "group" && t.isRegistrationRequired == false])
+    condition     = alltrue([for t in msgraph_update_resource.entra_authentication_method_configuration_update["qr_code_pin"].body.excludeTargets : t.targetType == "group" && t.isRegistrationRequired == false])
     error_message = "QR code PIN exclude targets should be groups with registration not required"
   }
 }

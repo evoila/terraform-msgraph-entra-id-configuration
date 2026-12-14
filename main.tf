@@ -79,6 +79,12 @@ locals {
       odata_type      = "#microsoft.graph.microsoftAuthenticatorAuthenticationMethodConfiguration"
       group_targeting = false
     }
+    # see https://learn.microsoft.com/en-us/graph/api/emailauthenticationmethodconfiguration-update
+    email = {
+      path            = "email"
+      odata_type      = "#microsoft.graph.emailAuthenticationMethodConfiguration"
+      group_targeting = true
+    }
     # see https://learn.microsoft.com/en-us/graph/api/softwareoathauthenticationmethodconfiguration-update
     software_oath = {
       path            = "softwareOath"
@@ -92,6 +98,14 @@ locals {
       odata_type      = "#microsoft.graph.smsAuthenticationMethodConfiguration"
       group_targeting = true
     }
+    # see https://learn.microsoft.com/en-us/graph/api/qrcodepinauthenticationmethodconfiguration-update
+    # Note: this is a tenant-level singleton - it is always updated (PATCH), never created. includeTargets is modelled as
+    # a relationship in the Graph API docs, but (as for email, FIDO2 and SMS) it is accepted in the same PATCH request.
+    qr_code_pin = {
+      path            = "qrCodePin"
+      odata_type      = "#microsoft.graph.qrCodePinAuthenticationMethodConfiguration"
+      group_targeting = true
+    }
   }
 
   # Method-specific body fields (camelCase, as in the Graph API docs linked above), keyed like
@@ -101,8 +115,15 @@ locals {
   # Kept separate from local.authentication_methods so that doing so does not create a dependency cycle.
   authentication_method_extra_fields = {
     microsoft_authenticator = {}
-    software_oath           = {}
-    sms                     = {}
+    email = {
+      allowExternalIdToUseEmailOtp = var.authentication_methods_policy_configuration.email.allow_external_id_to_use_email_otp
+    }
+    software_oath = {}
+    sms           = {}
+    qr_code_pin = {
+      pinLength                    = var.authentication_methods_policy_configuration.qr_code_pin.pin_length
+      standardQRCodeLifetimeInDays = var.authentication_methods_policy_configuration.qr_code_pin.standard_qr_code_lifetime_in_days
+    }
   }
 
   # Group targeting, built once for every method that supports it: each included/excluded group ID becomes a group
@@ -154,31 +175,14 @@ moved {
   to   = msgraph_update_resource.entra_authentication_method_configuration_update["sms"]
 }
 
+moved {
+  from = msgraph_update_resource.entra_authentication_method_policy_email_update
+  to   = msgraph_update_resource.entra_authentication_method_configuration_update["email"]
+}
 
-# Configure Email OTP authentication method
-# see https://learn.microsoft.com/en-us/graph/api/emailauthenticationmethodconfiguration-update
-resource "msgraph_update_resource" "entra_authentication_method_policy_email_update" {
-  url = "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/email"
-
-  body = {
-    "@odata.type"                = "#microsoft.graph.emailAuthenticationMethodConfiguration"
-    state                        = var.authentication_methods_policy_configuration.email.enabled ? "enabled" : "disabled"
-    allowExternalIdToUseEmailOtp = var.authentication_methods_policy_configuration.email.allow_external_id_to_use_email_otp
-    includeTargets = [for group_id in var.authentication_methods_policy_configuration.email.included_groups : {
-      id                     = group_id
-      isRegistrationRequired = false
-      targetType             = "group"
-    }]
-    excludeTargets = [for group_id in var.authentication_methods_policy_configuration.email.excluded_groups : {
-      id                     = group_id
-      isRegistrationRequired = false
-      targetType             = "group"
-    }]
-  }
-
-  response_export_values = {
-    "all" = "@"
-  }
+moved {
+  from = msgraph_update_resource.entra_authentication_method_policy_qr_code_pin_update
+  to   = msgraph_update_resource.entra_authentication_method_configuration_update["qr_code_pin"]
 }
 
 # Configure FIDO2 authentication method
@@ -212,35 +216,6 @@ resource "msgraph_update_resource" "entra_authentication_method_policy_fido2_upd
         enforcementType = profile.key_restrictions.enforcement_type
         aaGuids         = profile.key_restrictions.aa_guids
       }
-    }]
-  }
-
-  response_export_values = {
-    "all" = "@"
-  }
-}
-
-# Configure QR code PIN authentication method
-# see https://learn.microsoft.com/en-us/graph/api/qrcodepinauthenticationmethodconfiguration-update
-# Note: this is a tenant-level singleton - it is always updated (PATCH), never created. includeTargets is modelled as a
-# relationship in the Graph API docs, but (as for email, FIDO2 and SMS) it is accepted in the same PATCH request.
-resource "msgraph_update_resource" "entra_authentication_method_policy_qr_code_pin_update" {
-  url = "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/qrCodePin"
-
-  body = {
-    "@odata.type"                = "#microsoft.graph.qrCodePinAuthenticationMethodConfiguration"
-    state                        = var.authentication_methods_policy_configuration.qr_code_pin.enabled ? "enabled" : "disabled"
-    pinLength                    = var.authentication_methods_policy_configuration.qr_code_pin.pin_length
-    standardQRCodeLifetimeInDays = var.authentication_methods_policy_configuration.qr_code_pin.standard_qr_code_lifetime_in_days
-    includeTargets = [for group_id in var.authentication_methods_policy_configuration.qr_code_pin.included_groups : {
-      id                     = group_id
-      isRegistrationRequired = false
-      targetType             = "group"
-    }]
-    excludeTargets = [for group_id in var.authentication_methods_policy_configuration.qr_code_pin.excluded_groups : {
-      id                     = group_id
-      isRegistrationRequired = false
-      targetType             = "group"
     }]
   }
 

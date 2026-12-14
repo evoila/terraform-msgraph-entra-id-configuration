@@ -313,3 +313,17 @@ run "test_no_targeting_for_authenticator_and_software_oath" {
     error_message = "Software OATH body should carry only @odata.type and state (no targeting fields)"
   }
 }
+
+# Test case: the authentication_method_policies output exposes every method (SMS included), keyed by method.
+run "test_authentication_method_policies_output_covers_all_methods" {
+  command = apply
+
+  assert {
+    condition     = length(output.authentication_method_policies) == 6
+    error_message = "authentication_method_policies output should contain one entry per authentication method (six in total)"
+  }
+  assert {
+    condition     = sort(keys(output.authentication_method_policies)) == tolist(["email", "fido2", "microsoft_authenticator", "qr_code_pin", "sms", "software_oath"])
+    error_message = "authentication_method_policies output should be keyed by authentication method, SMS included"
+  }
+}

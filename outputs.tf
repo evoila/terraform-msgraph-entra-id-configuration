@@ -18,29 +18,34 @@ output "security_defaults_properties" {
   description = "The tenant security defaults properties."
 }
 
+output "authentication_method_policies" {
+  value       = { for method, configuration in msgraph_update_resource.entra_authentication_method_configuration_update : method => try(configuration.output.all, null) }
+  description = "The tenant's authentication method configurations (full Graph API response), keyed by method: `microsoft_authenticator`, `email`, `fido2`, `software_oath`, `sms` and `qr_code_pin`."
+}
+
 output "authentication_method_policy_microsoft_authenticator" {
   value       = try(msgraph_update_resource.entra_authentication_method_configuration_update["microsoft_authenticator"].output.all, null)
-  description = "The tenant's Microsoft Authenticator authentication method confiugration."
+  description = "The tenant's Microsoft Authenticator authentication method configuration. Also available, alongside all other methods, in the `authentication_method_policies` output."
 }
 
 output "authentication_method_policy_email" {
   value       = try(msgraph_update_resource.entra_authentication_method_configuration_update["email"].output.all, null)
-  description = "The tenant's email authentication method confiugration."
+  description = "The tenant's email authentication method configuration. Also available, alongside all other methods, in the `authentication_method_policies` output."
 }
 
 output "authentication_methods_policy_fido2" {
   value       = try(msgraph_update_resource.entra_authentication_method_configuration_update["fido2"].output.all, null)
-  description = "The tenant's FIDO2 authentication method confiugration."
+  description = "The tenant's FIDO2 authentication method configuration. Also available, alongside all other methods, in the `authentication_method_policies` output."
 }
 
 output "authentication_method_policy_software_oath" {
   value       = try(msgraph_update_resource.entra_authentication_method_configuration_update["software_oath"].output.all, null)
-  description = "The tenant's software OATH authentication method confiugration."
+  description = "The tenant's software OATH authentication method configuration. Also available, alongside all other methods, in the `authentication_method_policies` output."
 }
 
 output "authentication_method_policy_qr_code_pin" {
   value       = try(msgraph_update_resource.entra_authentication_method_configuration_update["qr_code_pin"].output.all, null)
-  description = "The tenant's QR code PIN authentication method configuration."
+  description = "The tenant's QR code PIN authentication method configuration. Also available, alongside all other methods, in the `authentication_method_policies` output."
 }
 
 output "default_domain" {

@@ -54,7 +54,7 @@ run "test_preferred_language" {
 ```
 
 Assertions check the request `body` built by each resource, not real API responses. One `.tftest.hcl` file per
-feature area, generally mirroring the resources in `main.tf` and `domains.tf` (organization, authorization_policy,
+feature area, generally mirroring the resources in the module's `.tf` files (organization, authorization_policy,
 security_defaults, domains, authentication_methods_policy_*). Authentication methods are split in two: the shared
 suite `authentication_methods_policy.tftest.hcl` covers cross-method behaviour (state, defaults, URL/`@odata.type`,
 group targeting, exact body key sets, the `authentication_method_configurations` output) for every method, while slim
@@ -66,10 +66,11 @@ the local `test.auto.tfvars` used for manual `terraform apply` against a real de
 
 ## Architecture
 
-- **`main.tf`** — core tenant-wide resources: organization properties, authorization policy, security defaults,
-  and the authentication method configurations. Each is a `msgraph_update_resource` (PATCH-style) targeting a fixed
-  Graph API path, translating snake_case Terraform variables into the camelCase Graph API body. All authentication
-  methods (Microsoft Authenticator, email, FIDO2, software OATH, SMS, QR code PIN) share one keyed resource,
+- **`main.tf`** — core tenant-wide resources: organization properties, authorization policy and security defaults.
+  Each is a `msgraph_update_resource` (PATCH-style) targeting a fixed Graph API path, translating snake_case
+  Terraform variables into the camelCase Graph API body.
+- **`authentication_method_policies.tf`** — the authentication method configurations (its locals, resource and the
+  `moved` blocks from the former per-method resources). All authentication methods (Microsoft Authenticator, email, FIDO2, software OATH, SMS, QR code PIN) share one keyed resource,
   `msgraph_update_resource.entra_authentication_method_configuration_update`, driven by the method table
   `local.authentication_methods` (Graph path segment under
   `policies/authenticationMethodsPolicy/authenticationMethodConfigurations/`, `@odata.type`, `group_targeting`).

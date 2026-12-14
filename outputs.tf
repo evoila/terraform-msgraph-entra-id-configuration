@@ -29,7 +29,7 @@ output "authentication_method_policy_email" {
 }
 
 output "authentication_methods_policy_fido2" {
-  value       = try(msgraph_update_resource.entra_authentication_method_policy_fido2_update.output.all, null)
+  value       = try(msgraph_update_resource.entra_authentication_method_configuration_update["fido2"].output.all, null)
   description = "The tenant's FIDO2 authentication method confiugration."
 }
 

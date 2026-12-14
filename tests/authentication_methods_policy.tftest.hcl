@@ -71,7 +71,7 @@ run "test_enabled_maps_to_enabled_state" {
     error_message = "Email OTP should be sent with state enabled"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_fido2_update.body.state == "enabled"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["fido2"].body.state == "enabled"
     error_message = "FIDO2 should be sent with state enabled"
   }
   assert {
@@ -112,7 +112,7 @@ run "test_disabled_maps_to_disabled_state" {
     error_message = "Email OTP should be sent with state disabled"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_fido2_update.body.state == "disabled"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["fido2"].body.state == "disabled"
     error_message = "FIDO2 should be sent with state disabled"
   }
   assert {
@@ -147,7 +147,7 @@ run "test_default_state_when_method_omitted" {
     error_message = "Email OTP should default to disabled"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_fido2_update.body.state == "enabled"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["fido2"].body.state == "enabled"
     error_message = "FIDO2 should default to enabled"
   }
   assert {
@@ -189,11 +189,11 @@ run "test_odata_type_and_url" {
     error_message = "Email OTP @odata.type is wrong"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_fido2_update.url == "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/fido2"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["fido2"].url == "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/fido2"
     error_message = "FIDO2 URL is wrong"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_fido2_update.body["@odata.type"] == "#microsoft.graph.fido2AuthenticationMethodConfiguration"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["fido2"].body["@odata.type"] == "#microsoft.graph.fido2AuthenticationMethodConfiguration"
     error_message = "FIDO2 @odata.type is wrong"
   }
   assert {
@@ -247,19 +247,19 @@ run "test_group_targets" {
 
   # FIDO2
   assert {
-    condition     = [for t in msgraph_update_resource.entra_authentication_method_policy_fido2_update.body.includeTargets : t.id] == ["11111111-2222-3333-4444-555555555555", "66666666-7777-8888-9999-000000000000"]
+    condition     = [for t in msgraph_update_resource.entra_authentication_method_configuration_update["fido2"].body.includeTargets : t.id] == ["11111111-2222-3333-4444-555555555555", "66666666-7777-8888-9999-000000000000"]
     error_message = "FIDO2 should have one include target per included group, in order"
   }
   assert {
-    condition     = alltrue([for t in msgraph_update_resource.entra_authentication_method_policy_fido2_update.body.includeTargets : t.targetType == "group" && t.isRegistrationRequired == false])
+    condition     = alltrue([for t in msgraph_update_resource.entra_authentication_method_configuration_update["fido2"].body.includeTargets : t.targetType == "group" && t.isRegistrationRequired == false])
     error_message = "FIDO2 include targets should be groups with registration not required"
   }
   assert {
-    condition     = [for t in msgraph_update_resource.entra_authentication_method_policy_fido2_update.body.excludeTargets : t.id] == ["aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"]
+    condition     = [for t in msgraph_update_resource.entra_authentication_method_configuration_update["fido2"].body.excludeTargets : t.id] == ["aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"]
     error_message = "FIDO2 should have one exclude target per excluded group"
   }
   assert {
-    condition     = alltrue([for t in msgraph_update_resource.entra_authentication_method_policy_fido2_update.body.excludeTargets : t.targetType == "group" && t.isRegistrationRequired == false])
+    condition     = alltrue([for t in msgraph_update_resource.entra_authentication_method_configuration_update["fido2"].body.excludeTargets : t.targetType == "group" && t.isRegistrationRequired == false])
     error_message = "FIDO2 exclude targets should be groups with registration not required"
   }
 

@@ -85,6 +85,12 @@ locals {
       odata_type      = "#microsoft.graph.emailAuthenticationMethodConfiguration"
       group_targeting = true
     }
+    # see https://learn.microsoft.com/en-us/graph/api/fido2authenticationmethodconfiguration-update
+    fido2 = {
+      path            = "fido2"
+      odata_type      = "#microsoft.graph.fido2AuthenticationMethodConfiguration"
+      group_targeting = true
+    }
     # see https://learn.microsoft.com/en-us/graph/api/softwareoathauthenticationmethodconfiguration-update
     software_oath = {
       path            = "softwareOath"
@@ -117,6 +123,25 @@ locals {
     microsoft_authenticator = {}
     email = {
       allowExternalIdToUseEmailOtp = var.authentication_methods_policy_configuration.email.allow_external_id_to_use_email_otp
+    }
+    fido2 = {
+      isAttestationEnforced            = var.authentication_methods_policy_configuration.fido2.is_attestation_enforced
+      isSelfServiceRegistrationAllowed = var.authentication_methods_policy_configuration.fido2.is_self_service_registration_allowed
+      # Each include target additionally carries the passkey profiles whose groups contain that target.
+      includeTargets = [for target in local.authentication_method_group_targets.fido2.includeTargets : merge(target, {
+        allowedPasskeyProfiles = [for profile in var.authentication_methods_policy_configuration.fido2.passkey_profiles : profile.id if contains(profile.groups, target.id)]
+      })]
+      passkeyProfiles = [for profile in var.authentication_methods_policy_configuration.fido2.passkey_profiles : {
+        id                     = profile.id
+        name                   = profile.name
+        passkeyTypes           = join(",", profile.passkey_types)
+        attestationEnforcement = profile.attestation_enforcement
+        keyRestrictions = {
+          isEnforced      = profile.key_restrictions.is_enforced
+          enforcementType = profile.key_restrictions.enforcement_type
+          aaGuids         = profile.key_restrictions.aa_guids
+        }
+      }]
     }
     software_oath = {}
     sms           = {}
@@ -185,41 +210,7 @@ moved {
   to   = msgraph_update_resource.entra_authentication_method_configuration_update["qr_code_pin"]
 }
 
-# Configure FIDO2 authentication method
-# see https://learn.microsoft.com/en-us/graph/api/fido2authenticationmethodconfiguration-update
-resource "msgraph_update_resource" "entra_authentication_method_policy_fido2_update" {
-  url = "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/fido2"
-
-  body = {
-    "@odata.type"                    = "#microsoft.graph.fido2AuthenticationMethodConfiguration"
-    state                            = var.authentication_methods_policy_configuration.fido2.enabled ? "enabled" : "disabled"
-    isAttestationEnforced            = var.authentication_methods_policy_configuration.fido2.is_attestation_enforced
-    isSelfServiceRegistrationAllowed = var.authentication_methods_policy_configuration.fido2.is_self_service_registration_allowed
-    includeTargets = [for group_id in var.authentication_methods_policy_configuration.fido2.included_groups : {
-      id                     = group_id
-      isRegistrationRequired = false
-      targetType             = "group"
-      allowedPasskeyProfiles = [for profile in var.authentication_methods_policy_configuration.fido2.passkey_profiles : profile.id if contains(profile.groups, group_id)]
-    }]
-    excludeTargets = [for group_id in var.authentication_methods_policy_configuration.fido2.excluded_groups : {
-      id                     = group_id
-      isRegistrationRequired = false
-      targetType             = "group"
-    }]
-    passkeyProfiles = [for profile in var.authentication_methods_policy_configuration.fido2.passkey_profiles : {
-      id                     = profile.id
-      name                   = profile.name
-      passkeyTypes           = join(",", profile.passkey_types)
-      attestationEnforcement = profile.attestation_enforcement
-      keyRestrictions = {
-        isEnforced      = profile.key_restrictions.is_enforced
-        enforcementType = profile.key_restrictions.enforcement_type
-        aaGuids         = profile.key_restrictions.aa_guids
-      }
-    }]
-  }
-
-  response_export_values = {
-    "all" = "@"
-  }
+moved {
+  from = msgraph_update_resource.entra_authentication_method_policy_fido2_update
+  to   = msgraph_update_resource.entra_authentication_method_configuration_update["fido2"]
 }

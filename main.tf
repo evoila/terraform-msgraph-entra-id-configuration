@@ -115,12 +115,11 @@ locals {
   }
 
   # Method-specific body fields (camelCase, as in the Graph API docs linked above), keyed like
-  # local.authentication_methods. They are merged last into the request body, so a method can layer extra fields onto
-  # its shared group targets, e.g.
+  # local.authentication_methods; methods without extra fields need no entry. They are merged last into the request
+  # body, so a method can layer extra fields onto its shared group targets, e.g.
   # `includeTargets = [for t in local.authentication_method_group_targets.<key>.includeTargets : merge(t, {...})]`.
   # Kept separate from local.authentication_methods so that doing so does not create a dependency cycle.
   authentication_method_extra_fields = {
-    microsoft_authenticator = {}
     email = {
       allowExternalIdToUseEmailOtp = var.authentication_methods_policy_configuration.email.allow_external_id_to_use_email_otp
     }
@@ -143,8 +142,6 @@ locals {
         }
       }]
     }
-    software_oath = {}
-    sms           = {}
     qr_code_pin = {
       pinLength                    = var.authentication_methods_policy_configuration.qr_code_pin.pin_length
       standardQRCodeLifetimeInDays = var.authentication_methods_policy_configuration.qr_code_pin.standard_qr_code_lifetime_in_days
@@ -169,7 +166,8 @@ locals {
 # Configure the authentication methods, one instance per entry in local.authentication_methods
 resource "msgraph_update_resource" "entra_authentication_method_configuration_update" {
   for_each = local.authentication_methods
-  url      = "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/${each.value.path}"
+
+  url = "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/${each.value.path}"
 
   body = merge(
     {
@@ -177,7 +175,7 @@ resource "msgraph_update_resource" "entra_authentication_method_configuration_up
       state         = var.authentication_methods_policy_configuration[each.key].enabled ? "enabled" : "disabled"
     },
     lookup(local.authentication_method_group_targets, each.key, {}),
-    local.authentication_method_extra_fields[each.key],
+    lookup(local.authentication_method_extra_fields, each.key, {}),
   )
 
   response_export_values = {

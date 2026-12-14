@@ -22,6 +22,7 @@ terraform fmt -recursive          # format
 terraform validate                # validate
 terraform test                    # run all tests in tests/
 terraform test -filter=tests/organization.tftest.hcl   # run a single test file
+terraform test -filter='tests\organization.tftest.hcl' # same on Windows: needs backslashes (forward slashes silently match nothing)
 ```
 
 Pre-commit hooks (`.pre-commit-config.yaml`) run `terraform_fmt`, `terraform_validate`, and `terraform_docs` on
@@ -54,7 +55,10 @@ run "test_preferred_language" {
 
 Assertions check the request `body` built by each resource, not real API responses. One `.tftest.hcl` file per
 feature area, generally mirroring the resources in `main.tf` and `domains.tf` (organization, authorization_policy,
-security_defaults, domains, authentication_methods_policy_*).
+security_defaults, domains, authentication_methods_policy_*). Authentication methods are split in two: the shared
+suite `authentication_methods_policy.tftest.hcl` covers cross-method behaviour (state, defaults, URL/`@odata.type`,
+group targeting, exact body key sets, the `authentication_method_configurations` output) for every method, while slim
+per-method files (`authentication_methods_policy_<method>.tftest.hcl`) cover only that method's extra fields.
 
 `tests/tests.tfvars` supplies a fixed fake `tenant_id` and is the one `.tfvars` file **not** excluded by
 `.gitignore` (all other `*.tfvars` files are gitignored as they may hold real tenant IDs/secrets — this includes
@@ -63,10 +67,20 @@ the local `test.auto.tfvars` used for manual `terraform apply` against a real de
 ## Architecture
 
 - **`main.tf`** — core tenant-wide resources: organization properties, authorization policy, security defaults,
-  and the authentication method policies (Microsoft Authenticator, email, FIDO2, software OATH, SMS, QR code PIN). Each is a
-  single `msgraph_update_resource` (PATCH-style) targeting a fixed Graph API path (e.g.
-  `policies/authenticationMethodsPolicy/authenticationMethodConfigurations/fido2`), translating snake_case
-  Terraform variables into the camelCase Graph API body.
+  and the authentication method configurations. Each is a `msgraph_update_resource` (PATCH-style) targeting a fixed
+  Graph API path, translating snake_case Terraform variables into the camelCase Graph API body. All authentication
+  methods (Microsoft Authenticator, email, FIDO2, software OATH, SMS, QR code PIN) share one keyed resource,
+  `msgraph_update_resource.entra_authentication_method_configuration_update`, driven by the method table
+  `local.authentication_methods` (Graph path segment under
+  `policies/authenticationMethodsPolicy/authenticationMethodConfigurations/`, `@odata.type`, `group_targeting`).
+  The body merges `@odata.type`/`state`, the shared include/exclude group targets
+  (`local.authentication_method_group_targets`, built for every method with `group_targeting = true`), and last the
+  method-specific fields from the separate `local.authentication_method_extra_fields` map. That map is kept apart
+  from the method table because FIDO2's extra fields read the group targets (to add `allowedPasskeyProfiles` per
+  include target), and the targets are derived from the table — one map would be a dependency cycle. To add a
+  method: add its snake_case key to `var.authentication_methods_policy_configuration`, an entry to
+  `local.authentication_methods`, an `authentication_method_extra_fields` entry only if it has extra fields, a
+  `moved` block if it replaces an older standalone resource, and cover it in the shared test suite.
 - **`data.tf`** — Terraform data sources
 - **`domains.tf`** — custom domain lifecycle. Domain creation (`msgraph_resource.domains`) and the
   password policy update (`msgraph_update_resource.domain_password_policy`) are **separate resources** because

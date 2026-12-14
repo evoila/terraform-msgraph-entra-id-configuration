@@ -314,16 +314,38 @@ run "test_no_targeting_for_authenticator_and_software_oath" {
   }
 }
 
-# Test case: the authentication_method_policies output exposes every method (SMS included), keyed by method.
-run "test_authentication_method_policies_output_covers_all_methods" {
+# Test case: the targeting methods send exactly the shared fields plus their own method-specific fields, nothing else.
+run "test_body_fields_for_targeting_methods" {
   command = apply
 
   assert {
-    condition     = length(output.authentication_method_policies) == 6
-    error_message = "authentication_method_policies output should contain one entry per authentication method (six in total)"
+    condition     = sort(keys(msgraph_update_resource.entra_authentication_method_configuration_update["email"].body)) == tolist(["@odata.type", "allowExternalIdToUseEmailOtp", "excludeTargets", "includeTargets", "state"])
+    error_message = "Email OTP body should carry only @odata.type, state, targets and allowExternalIdToUseEmailOtp"
   }
   assert {
-    condition     = sort(keys(output.authentication_method_policies)) == tolist(["email", "fido2", "microsoft_authenticator", "qr_code_pin", "sms", "software_oath"])
-    error_message = "authentication_method_policies output should be keyed by authentication method, SMS included"
+    condition     = sort(keys(msgraph_update_resource.entra_authentication_method_configuration_update["fido2"].body)) == tolist(["@odata.type", "excludeTargets", "includeTargets", "isAttestationEnforced", "isSelfServiceRegistrationAllowed", "passkeyProfiles", "state"])
+    error_message = "FIDO2 body should carry only @odata.type, state, targets, attestation, self-service registration and passkey profiles"
+  }
+  assert {
+    condition     = sort(keys(msgraph_update_resource.entra_authentication_method_configuration_update["sms"].body)) == tolist(["@odata.type", "excludeTargets", "includeTargets", "state"])
+    error_message = "SMS body should carry only @odata.type, state and targets"
+  }
+  assert {
+    condition     = sort(keys(msgraph_update_resource.entra_authentication_method_configuration_update["qr_code_pin"].body)) == tolist(["@odata.type", "excludeTargets", "includeTargets", "pinLength", "standardQRCodeLifetimeInDays", "state"])
+    error_message = "QR code PIN body should carry only @odata.type, state, targets, pinLength and standardQRCodeLifetimeInDays"
+  }
+}
+
+# Test case: the authentication_method_configurations output exposes every method (SMS included), keyed by method.
+run "test_authentication_method_configurations_output_covers_all_methods" {
+  command = apply
+
+  assert {
+    condition     = length(output.authentication_method_configurations) == 6
+    error_message = "authentication_method_configurations output should contain one entry per authentication method (six in total)"
+  }
+  assert {
+    condition     = sort(keys(output.authentication_method_configurations)) == tolist(["email", "fido2", "microsoft_authenticator", "qr_code_pin", "sms", "software_oath"])
+    error_message = "authentication_method_configurations output should be keyed by authentication method, SMS included"
   }
 }

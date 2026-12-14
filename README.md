@@ -801,29 +801,29 @@ Default: `{}`
 
 The following outputs are exported:
 
-### <a name="output_authentication_method_policies"></a> [authentication\_method\_policies](#output\_authentication\_method\_policies)
+### <a name="output_authentication_method_configurations"></a> [authentication\_method\_configurations](#output\_authentication\_method\_configurations)
 
 Description: The tenant's authentication method configurations (full Graph API response), keyed by method: `microsoft_authenticator`, `email`, `fido2`, `software_oath`, `sms` and `qr_code_pin`.
 
 ### <a name="output_authentication_method_policy_email"></a> [authentication\_method\_policy\_email](#output\_authentication\_method\_policy\_email)
 
-Description: The tenant's email authentication method configuration. Also available, alongside all other methods, in the `authentication_method_policies` output.
+Description: The tenant's email authentication method configuration. Also available, alongside all other methods, in the `authentication_method_configurations` output.
 
 ### <a name="output_authentication_method_policy_microsoft_authenticator"></a> [authentication\_method\_policy\_microsoft\_authenticator](#output\_authentication\_method\_policy\_microsoft\_authenticator)
 
-Description: The tenant's Microsoft Authenticator authentication method configuration. Also available, alongside all other methods, in the `authentication_method_policies` output.
+Description: The tenant's Microsoft Authenticator authentication method configuration. Also available, alongside all other methods, in the `authentication_method_configurations` output.
 
 ### <a name="output_authentication_method_policy_qr_code_pin"></a> [authentication\_method\_policy\_qr\_code\_pin](#output\_authentication\_method\_policy\_qr\_code\_pin)
 
-Description: The tenant's QR code PIN authentication method configuration. Also available, alongside all other methods, in the `authentication_method_policies` output.
+Description: The tenant's QR code PIN authentication method configuration. Also available, alongside all other methods, in the `authentication_method_configurations` output.
 
 ### <a name="output_authentication_method_policy_software_oath"></a> [authentication\_method\_policy\_software\_oath](#output\_authentication\_method\_policy\_software\_oath)
 
-Description: The tenant's software OATH authentication method configuration. Also available, alongside all other methods, in the `authentication_method_policies` output.
+Description: The tenant's software OATH authentication method configuration. Also available, alongside all other methods, in the `authentication_method_configurations` output.
 
 ### <a name="output_authentication_methods_policy_fido2"></a> [authentication\_methods\_policy\_fido2](#output\_authentication\_methods\_policy\_fido2)
 
-Description: The tenant's FIDO2 authentication method configuration. Also available, alongside all other methods, in the `authentication_method_policies` output.
+Description: The tenant's FIDO2 authentication method configuration. Also available, alongside all other methods, in the `authentication_method_configurations` output.
 
 ### <a name="output_authorization_policy_properties"></a> [authorization\_policy\_properties](#output\_authorization\_policy\_properties)
 

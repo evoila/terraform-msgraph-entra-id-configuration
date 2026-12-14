@@ -63,7 +63,7 @@ run "test_enabled_maps_to_enabled_state" {
   command = apply
 
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_microsoft_authenticator_update.body.state == "enabled"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["microsoft_authenticator"].body.state == "enabled"
     error_message = "Microsoft Authenticator should be sent with state enabled"
   }
   assert {
@@ -75,11 +75,11 @@ run "test_enabled_maps_to_enabled_state" {
     error_message = "FIDO2 should be sent with state enabled"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_software_oath_update.body.state == "enabled"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["software_oath"].body.state == "enabled"
     error_message = "Software OATH should be sent with state enabled"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_sms_update.body.state == "enabled"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["sms"].body.state == "enabled"
     error_message = "SMS should be sent with state enabled"
   }
   assert {
@@ -104,7 +104,7 @@ run "test_disabled_maps_to_disabled_state" {
   }
 
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_microsoft_authenticator_update.body.state == "disabled"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["microsoft_authenticator"].body.state == "disabled"
     error_message = "Microsoft Authenticator should be sent with state disabled"
   }
   assert {
@@ -116,11 +116,11 @@ run "test_disabled_maps_to_disabled_state" {
     error_message = "FIDO2 should be sent with state disabled"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_software_oath_update.body.state == "disabled"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["software_oath"].body.state == "disabled"
     error_message = "Software OATH should be sent with state disabled"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_sms_update.body.state == "disabled"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["sms"].body.state == "disabled"
     error_message = "SMS should be sent with state disabled"
   }
   assert {
@@ -139,7 +139,7 @@ run "test_default_state_when_method_omitted" {
   }
 
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_microsoft_authenticator_update.body.state == "enabled"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["microsoft_authenticator"].body.state == "enabled"
     error_message = "Microsoft Authenticator should default to enabled"
   }
   assert {
@@ -151,12 +151,16 @@ run "test_default_state_when_method_omitted" {
     error_message = "FIDO2 should default to enabled"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_software_oath_update.body.state == "disabled"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["software_oath"].body.state == "disabled"
     error_message = "Software OATH should default to disabled"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_sms_update.body.state == "disabled"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["sms"].body.state == "disabled"
     error_message = "SMS should default to disabled"
+  }
+  assert {
+    condition     = length(msgraph_update_resource.entra_authentication_method_configuration_update["sms"].body.includeTargets) == 0 && length(msgraph_update_resource.entra_authentication_method_configuration_update["sms"].body.excludeTargets) == 0
+    error_message = "SMS should have no include or exclude targets by default"
   }
   assert {
     condition     = msgraph_update_resource.entra_authentication_method_policy_qr_code_pin_update.body.state == "disabled"
@@ -169,11 +173,11 @@ run "test_odata_type_and_url" {
   command = apply
 
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_microsoft_authenticator_update.url == "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/microsoftAuthenticator"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["microsoft_authenticator"].url == "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/microsoftAuthenticator"
     error_message = "Microsoft Authenticator URL is wrong"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_microsoft_authenticator_update.body["@odata.type"] == "#microsoft.graph.microsoftAuthenticatorAuthenticationMethodConfiguration"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["microsoft_authenticator"].body["@odata.type"] == "#microsoft.graph.microsoftAuthenticatorAuthenticationMethodConfiguration"
     error_message = "Microsoft Authenticator @odata.type is wrong"
   }
   assert {
@@ -193,19 +197,19 @@ run "test_odata_type_and_url" {
     error_message = "FIDO2 @odata.type is wrong"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_software_oath_update.url == "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/softwareOath"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["software_oath"].url == "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/softwareOath"
     error_message = "Software OATH URL is wrong"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_software_oath_update.body["@odata.type"] == "#microsoft.graph.softwareOathAuthenticationMethodConfiguration"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["software_oath"].body["@odata.type"] == "#microsoft.graph.softwareOathAuthenticationMethodConfiguration"
     error_message = "Software OATH @odata.type is wrong"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_sms_update.url == "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/sms"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["sms"].url == "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/sms"
     error_message = "SMS URL is wrong"
   }
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_sms_update.body["@odata.type"] == "#microsoft.graph.smsAuthenticationMethodConfiguration"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["sms"].body["@odata.type"] == "#microsoft.graph.smsAuthenticationMethodConfiguration"
     error_message = "SMS @odata.type is wrong"
   }
   assert {
@@ -261,19 +265,19 @@ run "test_group_targets" {
 
   # SMS
   assert {
-    condition     = [for t in msgraph_update_resource.entra_authentication_method_policy_sms_update.body.includeTargets : t.id] == ["11111111-2222-3333-4444-555555555555", "66666666-7777-8888-9999-000000000000"]
+    condition     = [for t in msgraph_update_resource.entra_authentication_method_configuration_update["sms"].body.includeTargets : t.id] == ["11111111-2222-3333-4444-555555555555", "66666666-7777-8888-9999-000000000000"]
     error_message = "SMS should have one include target per included group, in order"
   }
   assert {
-    condition     = alltrue([for t in msgraph_update_resource.entra_authentication_method_policy_sms_update.body.includeTargets : t.targetType == "group" && t.isRegistrationRequired == false])
+    condition     = alltrue([for t in msgraph_update_resource.entra_authentication_method_configuration_update["sms"].body.includeTargets : t.targetType == "group" && t.isRegistrationRequired == false])
     error_message = "SMS include targets should be groups with registration not required"
   }
   assert {
-    condition     = [for t in msgraph_update_resource.entra_authentication_method_policy_sms_update.body.excludeTargets : t.id] == ["aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"]
+    condition     = [for t in msgraph_update_resource.entra_authentication_method_configuration_update["sms"].body.excludeTargets : t.id] == ["aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"]
     error_message = "SMS should have one exclude target per excluded group"
   }
   assert {
-    condition     = alltrue([for t in msgraph_update_resource.entra_authentication_method_policy_sms_update.body.excludeTargets : t.targetType == "group" && t.isRegistrationRequired == false])
+    condition     = alltrue([for t in msgraph_update_resource.entra_authentication_method_configuration_update["sms"].body.excludeTargets : t.targetType == "group" && t.isRegistrationRequired == false])
     error_message = "SMS exclude targets should be groups with registration not required"
   }
 
@@ -301,11 +305,11 @@ run "test_no_targeting_for_authenticator_and_software_oath" {
   command = apply
 
   assert {
-    condition     = sort(keys(msgraph_update_resource.entra_authentication_method_policy_microsoft_authenticator_update.body)) == tolist(["@odata.type", "state"])
+    condition     = sort(keys(msgraph_update_resource.entra_authentication_method_configuration_update["microsoft_authenticator"].body)) == tolist(["@odata.type", "state"])
     error_message = "Microsoft Authenticator body should carry only @odata.type and state (no targeting fields)"
   }
   assert {
-    condition     = sort(keys(msgraph_update_resource.entra_authentication_method_policy_software_oath_update.body)) == tolist(["@odata.type", "state"])
+    condition     = sort(keys(msgraph_update_resource.entra_authentication_method_configuration_update["software_oath"].body)) == tolist(["@odata.type", "state"])
     error_message = "Software OATH body should carry only @odata.type and state (no targeting fields)"
   }
 }

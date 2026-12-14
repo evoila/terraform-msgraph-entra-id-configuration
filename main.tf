@@ -68,20 +68,90 @@ resource "msgraph_update_resource" "entra_security_defaults_update" {
   }
 }
 
-# Configure Microsoft Authenticator authentication method
-# see https://learn.microsoft.com/en-us/graph/api/microsoftauthenticatorauthenticationmethodconfiguration-update
-resource "msgraph_update_resource" "entra_authentication_method_policy_microsoft_authenticator_update" {
-  url = "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/microsoftAuthenticator"
-
-  body = {
-    "@odata.type" = "#microsoft.graph.microsoftAuthenticatorAuthenticationMethodConfiguration"
-    state         = try(var.authentication_methods_policy_configuration.microsoft_authenticator.enabled, true) ? "enabled" : "disabled"
-
+locals {
+  # Supported authentication methods, keyed by their attribute name in var.authentication_methods_policy_configuration.
+  # Per method: the Graph path segment under policies/authenticationMethodsPolicy/authenticationMethodConfigurations,
+  # its `@odata.type`, and whether it supports group targeting (includeTargets/excludeTargets).
+  authentication_methods = {
+    # see https://learn.microsoft.com/en-us/graph/api/microsoftauthenticatorauthenticationmethodconfiguration-update
+    microsoft_authenticator = {
+      path            = "microsoftAuthenticator"
+      odata_type      = "#microsoft.graph.microsoftAuthenticatorAuthenticationMethodConfiguration"
+      group_targeting = false
+    }
+    # see https://learn.microsoft.com/en-us/graph/api/softwareoathauthenticationmethodconfiguration-update
+    software_oath = {
+      path            = "softwareOath"
+      odata_type      = "#microsoft.graph.softwareOathAuthenticationMethodConfiguration"
+      group_targeting = false
+    }
+    # see https://learn.microsoft.com/en-us/graph/api/smsauthenticationmethodconfiguration-update
+    # Warning: SMS authentication method will be deprecated by 1st of February 2027. See https://www.microsoft.com/en-us/security/blog/2026/07/13/microsoft-entra-id-security-updates-passkeys-are-the-default-authentication-method-in-entra-id/
+    sms = {
+      path            = "sms"
+      odata_type      = "#microsoft.graph.smsAuthenticationMethodConfiguration"
+      group_targeting = true
+    }
   }
+
+  # Method-specific body fields (camelCase, as in the Graph API docs linked above), keyed like
+  # local.authentication_methods. They are merged last into the request body, so a method can layer extra fields onto
+  # its shared group targets, e.g.
+  # `includeTargets = [for t in local.authentication_method_group_targets.<key>.includeTargets : merge(t, {...})]`.
+  # Kept separate from local.authentication_methods so that doing so does not create a dependency cycle.
+  authentication_method_extra_fields = {
+    microsoft_authenticator = {}
+    software_oath           = {}
+    sms                     = {}
+  }
+
+  # Group targeting, built once for every method that supports it: each included/excluded group ID becomes a group
+  # target with registration not required.
+  authentication_method_group_targets = {
+    for key, method in local.authentication_methods : key => {
+      for body_field, input_field in { includeTargets = "included_groups", excludeTargets = "excluded_groups" } : body_field => [
+        for group_id in var.authentication_methods_policy_configuration[key][input_field] : {
+          id                     = group_id
+          isRegistrationRequired = false
+          targetType             = "group"
+        }
+      ]
+    } if method.group_targeting
+  }
+}
+
+# Configure the authentication methods, one instance per entry in local.authentication_methods
+resource "msgraph_update_resource" "entra_authentication_method_configuration_update" {
+  for_each = local.authentication_methods
+  url      = "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/${each.value.path}"
+
+  body = merge(
+    {
+      "@odata.type" = each.value.odata_type
+      state         = var.authentication_methods_policy_configuration[each.key].enabled ? "enabled" : "disabled"
+    },
+    lookup(local.authentication_method_group_targets, each.key, {}),
+    local.authentication_method_extra_fields[each.key],
+  )
 
   response_export_values = {
     "all" = "@"
   }
+}
+
+moved {
+  from = msgraph_update_resource.entra_authentication_method_policy_microsoft_authenticator_update
+  to   = msgraph_update_resource.entra_authentication_method_configuration_update["microsoft_authenticator"]
+}
+
+moved {
+  from = msgraph_update_resource.entra_authentication_method_policy_software_oath_update
+  to   = msgraph_update_resource.entra_authentication_method_configuration_update["software_oath"]
+}
+
+moved {
+  from = msgraph_update_resource.entra_authentication_method_policy_sms_update
+  to   = msgraph_update_resource.entra_authentication_method_configuration_update["sms"]
 }
 
 
@@ -142,48 +212,6 @@ resource "msgraph_update_resource" "entra_authentication_method_policy_fido2_upd
         enforcementType = profile.key_restrictions.enforcement_type
         aaGuids         = profile.key_restrictions.aa_guids
       }
-    }]
-  }
-
-  response_export_values = {
-    "all" = "@"
-  }
-}
-
-# Configure 3rd party Software OATH authentication method
-# see https://learn.microsoft.com/en-us/graph/api/softwareoathauthenticationmethodconfiguration-update
-resource "msgraph_update_resource" "entra_authentication_method_policy_software_oath_update" {
-  url = "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/softwareOath"
-
-  body = {
-    "@odata.type" = "#microsoft.graph.softwareOathAuthenticationMethodConfiguration"
-    state         = try(var.authentication_methods_policy_configuration.software_oath.enabled, false) ? "enabled" : "disabled"
-
-  }
-
-  response_export_values = {
-    "all" = "@"
-  }
-}
-
-# Configure SMS authentication method
-# see https://learn.microsoft.com/en-us/graph/api/smsauthenticationmethodconfiguration-update
-# Warning: SMS authentication method will be deprecated by 1st of February 2027. See https://www.microsoft.com/en-us/security/blog/2026/07/13/microsoft-entra-id-security-updates-passkeys-are-the-default-authentication-method-in-entra-id/
-resource "msgraph_update_resource" "entra_authentication_method_policy_sms_update" {
-  url = "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/sms"
-
-  body = {
-    "@odata.type" = "#microsoft.graph.smsAuthenticationMethodConfiguration"
-    state         = try(var.authentication_methods_policy_configuration.sms.enabled, false) ? "enabled" : "disabled"
-    includeTargets = [for group_id in var.authentication_methods_policy_configuration.sms.included_groups : {
-      id                     = group_id
-      isRegistrationRequired = false
-      targetType             = "group"
-    }]
-    excludeTargets = [for group_id in var.authentication_methods_policy_configuration.sms.excluded_groups : {
-      id                     = group_id
-      isRegistrationRequired = false
-      targetType             = "group"
     }]
   }
 

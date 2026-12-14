@@ -19,7 +19,7 @@ output "security_defaults_properties" {
 }
 
 output "authentication_method_policy_microsoft_authenticator" {
-  value       = try(msgraph_update_resource.entra_authentication_method_policy_microsoft_authenticator_update.output.all, null)
+  value       = try(msgraph_update_resource.entra_authentication_method_configuration_update["microsoft_authenticator"].output.all, null)
   description = "The tenant's Microsoft Authenticator authentication method confiugration."
 }
 
@@ -34,7 +34,7 @@ output "authentication_methods_policy_fido2" {
 }
 
 output "authentication_method_policy_software_oath" {
-  value       = try(msgraph_update_resource.entra_authentication_method_policy_software_oath_update.output.all, null)
+  value       = try(msgraph_update_resource.entra_authentication_method_configuration_update["software_oath"].output.all, null)
   description = "The tenant's software OATH authentication method confiugration."
 }
 

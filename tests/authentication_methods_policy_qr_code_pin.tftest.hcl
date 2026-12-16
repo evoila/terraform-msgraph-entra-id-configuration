@@ -1,71 +1,34 @@
-variables {
-  authentication_methods_policy_configuration = {
-    qr_code_pin = {
-      enabled                           = true
-      pin_length                        = 10
-      standard_qr_code_lifetime_in_days = 180
-      included_groups = [
-        "11111111-2222-3333-4444-555555555555",
-        "66666666-7777-8888-9999-000000000000"
-      ]
-      excluded_groups = [
-        "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
-      ]
-    }
-  }
-}
+# QR code PIN-specific behaviour: PIN length, standard QR code lifetime and their validation boundaries. State,
+# `@odata.type`, URL and group targeting are covered by the shared suite in authentication_methods_policy.tftest.hcl.
 
-mock_provider "msgraph" {
-  mock_resource "msgraph_update_resource" {
-    defaults = {
-      url = "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/qrCodePin"
-    }
-  }
-}
+mock_provider "msgraph" {}
 
-run "test_state" {
-  command = apply
-
-  assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_qr_code_pin_update.body.state == "enabled"
-    error_message = "QR code PIN auth method state should be enabled"
-  }
-
-  assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_qr_code_pin_update.body["@odata.type"] == "#microsoft.graph.qrCodePinAuthenticationMethodConfiguration"
-    error_message = "QR code PIN request body must include the qrCodePinAuthenticationMethodConfiguration @odata.type"
-  }
-}
-
+# Test case: the configured PIN length and lifetime are sent as pinLength and standardQRCodeLifetimeInDays.
 run "test_pin_length_and_lifetime" {
   command = apply
 
+  variables {
+    authentication_methods_policy_configuration = {
+      qr_code_pin = {
+        pin_length                        = 10
+        standard_qr_code_lifetime_in_days = 180
+      }
+    }
+  }
+
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_qr_code_pin_update.body.pinLength == 10
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["qr_code_pin"].body.pinLength == 10
     error_message = "pinLength should match the configured pin_length"
   }
 
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_qr_code_pin_update.body.standardQRCodeLifetimeInDays == 180
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["qr_code_pin"].body.standardQRCodeLifetimeInDays == 180
     error_message = "standardQRCodeLifetimeInDays should match the configured standard_qr_code_lifetime_in_days"
   }
 }
 
-run "test_target_groups" {
-  command = apply
-
-  assert {
-    condition     = length(msgraph_update_resource.entra_authentication_method_policy_qr_code_pin_update.body.includeTargets) == length(var.authentication_methods_policy_configuration.qr_code_pin.included_groups)
-    error_message = "Should have the required number of included groups"
-  }
-  assert {
-    condition     = length(msgraph_update_resource.entra_authentication_method_policy_qr_code_pin_update.body.excludeTargets) == length(var.authentication_methods_policy_configuration.qr_code_pin.excluded_groups)
-    error_message = "Should have the required number of excluded groups"
-  }
-}
-
-# Test case: with no explicit configuration, QR code PIN should default to disabled with the API defaults.
-run "test_defaults" {
+# Test case: with no explicit configuration, PIN length and lifetime fall back to the API defaults.
+run "test_pin_length_and_lifetime_defaults" {
   command = apply
 
   variables {
@@ -75,23 +38,51 @@ run "test_defaults" {
   }
 
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_qr_code_pin_update.body.state == "disabled"
-    error_message = "QR code PIN auth method state should default to disabled"
-  }
-
-  assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_qr_code_pin_update.body.pinLength == 8
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["qr_code_pin"].body.pinLength == 8
     error_message = "pinLength should default to 8"
   }
 
   assert {
-    condition     = msgraph_update_resource.entra_authentication_method_policy_qr_code_pin_update.body.standardQRCodeLifetimeInDays == 365
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["qr_code_pin"].body.standardQRCodeLifetimeInDays == 365
     error_message = "standardQRCodeLifetimeInDays should default to 365"
+  }
+}
+
+# Test case: the inclusive upper bounds (20 digits, 395 days) are accepted.
+run "valid_upper_bounds" {
+  command = plan
+
+  variables {
+    authentication_methods_policy_configuration = {
+      qr_code_pin = {
+        pin_length                        = 20
+        standard_qr_code_lifetime_in_days = 395
+      }
+    }
   }
 
   assert {
-    condition     = length(msgraph_update_resource.entra_authentication_method_policy_qr_code_pin_update.body.includeTargets) == 0
-    error_message = "Should have no included groups by default"
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["qr_code_pin"].body.pinLength == 20 && msgraph_update_resource.entra_authentication_method_configuration_update["qr_code_pin"].body.standardQRCodeLifetimeInDays == 395
+    error_message = "pin_length 20 and standard_qr_code_lifetime_in_days 395 should be accepted"
+  }
+}
+
+# Test case: the inclusive lower bounds (8 digits, 1 day) are accepted.
+run "valid_lower_bounds" {
+  command = plan
+
+  variables {
+    authentication_methods_policy_configuration = {
+      qr_code_pin = {
+        pin_length                        = 8
+        standard_qr_code_lifetime_in_days = 1
+      }
+    }
+  }
+
+  assert {
+    condition     = msgraph_update_resource.entra_authentication_method_configuration_update["qr_code_pin"].body.pinLength == 8 && msgraph_update_resource.entra_authentication_method_configuration_update["qr_code_pin"].body.standardQRCodeLifetimeInDays == 1
+    error_message = "pin_length 8 and standard_qr_code_lifetime_in_days 1 should be accepted"
   }
 }
 

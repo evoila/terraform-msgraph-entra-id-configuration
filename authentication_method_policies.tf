@@ -1,0 +1,144 @@
+locals {
+  # Supported authentication methods, keyed by their attribute name in var.authentication_methods_policy_configuration.
+  # Per method: the Graph path segment under policies/authenticationMethodsPolicy/authenticationMethodConfigurations,
+  # its `@odata.type`, and whether it supports group targeting (includeTargets/excludeTargets).
+  authentication_methods = {
+    # see https://learn.microsoft.com/en-us/graph/api/microsoftauthenticatorauthenticationmethodconfiguration-update
+    microsoft_authenticator = {
+      path            = "microsoftAuthenticator"
+      odata_type      = "#microsoft.graph.microsoftAuthenticatorAuthenticationMethodConfiguration"
+      group_targeting = false
+    }
+    # see https://learn.microsoft.com/en-us/graph/api/emailauthenticationmethodconfiguration-update
+    email = {
+      path            = "email"
+      odata_type      = "#microsoft.graph.emailAuthenticationMethodConfiguration"
+      group_targeting = true
+    }
+    # see https://learn.microsoft.com/en-us/graph/api/fido2authenticationmethodconfiguration-update
+    fido2 = {
+      path            = "fido2"
+      odata_type      = "#microsoft.graph.fido2AuthenticationMethodConfiguration"
+      group_targeting = true
+    }
+    # see https://learn.microsoft.com/en-us/graph/api/softwareoathauthenticationmethodconfiguration-update
+    software_oath = {
+      path            = "softwareOath"
+      odata_type      = "#microsoft.graph.softwareOathAuthenticationMethodConfiguration"
+      group_targeting = false
+    }
+    # see https://learn.microsoft.com/en-us/graph/api/smsauthenticationmethodconfiguration-update
+    # Warning: SMS authentication method will be deprecated by 1st of February 2027. See https://www.microsoft.com/en-us/security/blog/2026/07/13/microsoft-entra-id-security-updates-passkeys-are-the-default-authentication-method-in-entra-id/
+    sms = {
+      path            = "sms"
+      odata_type      = "#microsoft.graph.smsAuthenticationMethodConfiguration"
+      group_targeting = true
+    }
+    # see https://learn.microsoft.com/en-us/graph/api/qrcodepinauthenticationmethodconfiguration-update
+    # Note: this is a tenant-level singleton - it is always updated (PATCH), never created. includeTargets is modelled as
+    # a relationship in the Graph API docs, but (as for email, FIDO2 and SMS) it is accepted in the same PATCH request.
+    qr_code_pin = {
+      path            = "qrCodePin"
+      odata_type      = "#microsoft.graph.qrCodePinAuthenticationMethodConfiguration"
+      group_targeting = true
+    }
+  }
+
+  # Method-specific body fields (camelCase, as in the Graph API docs linked above), keyed like
+  # local.authentication_methods; methods without extra fields need no entry. They are merged last into the request
+  # body, so a method can layer extra fields onto its shared group targets, e.g.
+  # `includeTargets = [for t in local.authentication_method_group_targets.<key>.includeTargets : merge(t, {...})]`.
+  # Kept separate from local.authentication_methods so that doing so does not create a dependency cycle.
+  authentication_method_extra_fields = {
+    email = {
+      allowExternalIdToUseEmailOtp = var.authentication_methods_policy_configuration.email.allow_external_id_to_use_email_otp
+    }
+    fido2 = {
+      isAttestationEnforced            = var.authentication_methods_policy_configuration.fido2.is_attestation_enforced
+      isSelfServiceRegistrationAllowed = var.authentication_methods_policy_configuration.fido2.is_self_service_registration_allowed
+      # Each include target additionally carries the passkey profiles whose groups contain that target.
+      includeTargets = [for target in local.authentication_method_group_targets.fido2.includeTargets : merge(target, {
+        allowedPasskeyProfiles = [for profile in var.authentication_methods_policy_configuration.fido2.passkey_profiles : profile.id if contains(profile.groups, target.id)]
+      })]
+      passkeyProfiles = [for profile in var.authentication_methods_policy_configuration.fido2.passkey_profiles : {
+        id                     = profile.id
+        name                   = profile.name
+        passkeyTypes           = join(",", profile.passkey_types)
+        attestationEnforcement = profile.attestation_enforcement
+        keyRestrictions = {
+          isEnforced      = profile.key_restrictions.is_enforced
+          enforcementType = profile.key_restrictions.enforcement_type
+          aaGuids         = profile.key_restrictions.aa_guids
+        }
+      }]
+    }
+    qr_code_pin = {
+      pinLength                    = var.authentication_methods_policy_configuration.qr_code_pin.pin_length
+      standardQRCodeLifetimeInDays = var.authentication_methods_policy_configuration.qr_code_pin.standard_qr_code_lifetime_in_days
+    }
+  }
+
+  # Group targeting, built once for every method that supports it: each included/excluded group ID becomes a group
+  # target with registration not required.
+  authentication_method_group_targets = {
+    for key, method in local.authentication_methods : key => {
+      for body_field, input_field in { includeTargets = "included_groups", excludeTargets = "excluded_groups" } : body_field => [
+        for group_id in var.authentication_methods_policy_configuration[key][input_field] : {
+          id                     = group_id
+          isRegistrationRequired = false
+          targetType             = "group"
+        }
+      ]
+    } if method.group_targeting
+  }
+}
+
+# Configure the authentication methods, one instance per entry in local.authentication_methods
+resource "msgraph_update_resource" "entra_authentication_method_configuration_update" {
+  for_each = local.authentication_methods
+
+  url = "policies/authenticationMethodsPolicy/authenticationMethodConfigurations/${each.value.path}"
+
+  body = merge(
+    {
+      "@odata.type" = each.value.odata_type
+      state         = var.authentication_methods_policy_configuration[each.key].enabled ? "enabled" : "disabled"
+    },
+    lookup(local.authentication_method_group_targets, each.key, {}),
+    lookup(local.authentication_method_extra_fields, each.key, {}),
+  )
+
+  response_export_values = {
+    "all" = "@"
+  }
+}
+
+moved {
+  from = msgraph_update_resource.entra_authentication_method_policy_microsoft_authenticator_update
+  to   = msgraph_update_resource.entra_authentication_method_configuration_update["microsoft_authenticator"]
+}
+
+moved {
+  from = msgraph_update_resource.entra_authentication_method_policy_software_oath_update
+  to   = msgraph_update_resource.entra_authentication_method_configuration_update["software_oath"]
+}
+
+moved {
+  from = msgraph_update_resource.entra_authentication_method_policy_sms_update
+  to   = msgraph_update_resource.entra_authentication_method_configuration_update["sms"]
+}
+
+moved {
+  from = msgraph_update_resource.entra_authentication_method_policy_email_update
+  to   = msgraph_update_resource.entra_authentication_method_configuration_update["email"]
+}
+
+moved {
+  from = msgraph_update_resource.entra_authentication_method_policy_qr_code_pin_update
+  to   = msgraph_update_resource.entra_authentication_method_configuration_update["qr_code_pin"]
+}
+
+moved {
+  from = msgraph_update_resource.entra_authentication_method_policy_fido2_update
+  to   = msgraph_update_resource.entra_authentication_method_configuration_update["fido2"]
+}

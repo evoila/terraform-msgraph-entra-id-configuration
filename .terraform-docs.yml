@@ -9,10 +9,6 @@ version: "~> 0.18"
 header-from: "_header.md"
 footer-from: "_footer.md"
 
-recursive:
-  enabled: true
-  path: examples
-
 sections:
   hide: []
   show: []

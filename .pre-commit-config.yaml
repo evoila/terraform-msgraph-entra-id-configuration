@@ -16,7 +16,7 @@ repos:
         description: Trims trailing whitespace, excluding Markdown files.
         args: [--markdown-linebreak-ext=md]
   - repo: https://github.com/antonbabenko/pre-commit-terraform
-    rev: v1.105.0
+    rev: v1.110.0
     hooks:
       - id: terraform_fmt
         description: Reformat all Terraform configuration files to a canonical format.
@@ -28,3 +28,4 @@ repos:
           - --hook-config=--path-to-file=README.md
           - --hook-config=--add-to-existing-file=true
           - --hook-config=--create-file-if-not-exist=true
+          - --args=--config=.terraform-docs.yml

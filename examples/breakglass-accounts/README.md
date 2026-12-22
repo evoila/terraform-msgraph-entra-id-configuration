@@ -11,7 +11,7 @@ The following requirements are needed by this module:
 
 - <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) (>= 1.9, < 2.0)
 
-- <a name="requirement_msgraph"></a> [msgraph](#requirement\_msgraph) (~> 0.3)
+- <a name="requirement_msgraph"></a> [msgraph](#requirement\_msgraph) (>= 0.6.0, < 1.0.0)
 
 ## Resources
 

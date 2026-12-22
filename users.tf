@@ -15,7 +15,7 @@ resource "random_password" "user" {
   override_special = "!#$%&*()-_=+[]{}<>:?"
 }
 
-# Direct creation: create/update the user via POST /users, with a module-managed password.
+# Direct creation: create/update the user via POST /users, with a module-managed initial password.
 resource "msgraph_resource" "users" {
   for_each = { for key, user in var.users : key => user if user.invitation == null }
 
@@ -42,6 +42,12 @@ resource "msgraph_resource" "users" {
   }
 
   response_export_values = { "all" = "@" }
+
+  lifecycle {
+    # The password is only set at creation. The provider sends a changed nested object in full, so changing
+    # any field of passwordProfile would also resend the password Terraform knows and reset the user's own.
+    ignore_changes = [body.passwordProfile]
+  }
 }
 
 # Invited creation: Microsoft Graph creates the user as a side effect of the invitation and e-mails the

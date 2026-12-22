@@ -46,6 +46,9 @@ This module is under development and currently considered a [minimum viable prod
   verifications and group owner/member collections, which sends the invitations again.
 - Apply the upgrade once **before** you remove invited users or destroy groups. The new destroy behaviour only works
   once it is in the Terraform state.
+- The initial password of a directly created user is now only set when the account is created. Changing
+  `user_passwords` or `force_change_password_next_sign_in` for an existing user no longer has any effect.
+  Rotate passwords, including those of break-glass accounts, outside Terraform.
 
 ## Configuring Groups
 

@@ -50,9 +50,13 @@ resource "msgraph_resource" "users" {
   }
 }
 
+locals {
+  invited_users = { for key, user in var.users : key => user if user.invitation != null }
+}
+
 # The one invitation setting that replaces a sent invitation, see the lifecycle rules below.
 resource "terraform_data" "invited_email" {
-  for_each = { for key, user in var.users : key => user if user.invitation != null }
+  for_each = local.invited_users
 
   # Normalised, because a change of case or surrounding spaces must not delete the account: the address still leads
   # to the same person, so the new invitation would return the account that is being deleted.
@@ -71,7 +75,7 @@ resource "terraform_data" "invited_email" {
 # msgraph_resource_action has no such read-after-create step - its output comes straight from the POST
 # response - which is also why domain_verify in domains.tf uses the same resource type.
 resource "msgraph_resource_action" "user_invitations" {
-  for_each = { for key, user in var.users : key => user if user.invitation != null }
+  for_each = local.invited_users
 
   resource_url = "invitations"
   method       = "POST"
@@ -119,11 +123,13 @@ locals {
 # this the account would stay in the tenant. Directly created users need none: msgraph_resource.users deletes them.
 # see docs/adr/0001-delete-invited-users-on-removal.md and https://learn.microsoft.com/en-us/graph/api/user-delete
 resource "msgraph_resource_action" "user_deletions" {
-  for_each = { for key, user in var.users : key => user if user.invitation != null }
+  for_each = local.invited_users
 
   resource_url = "users/${local.user_object_id[each.key]}"
   method       = "DELETE"
   when         = "destroy"
+
+  response_export_values = { "all" = "@" }
 
   lifecycle {
     # Replacing this action deletes the account, so only a changed email address may do it. Without these rules it

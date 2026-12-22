@@ -6,7 +6,7 @@ terraform {
     # https://registry.terraform.io/providers/microsoft/msgraph/latest
     msgraph = {
       source  = "microsoft/msgraph"
-      version = ">= 0.3.0"
+      version = ">= 0.6.0, < 1.0.0"
     }
     # Used to auto-generate initial passwords for users without an entry in var.user_passwords
     random = {

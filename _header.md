@@ -36,6 +36,17 @@ This module is under development and currently considered a [minimum viable prod
 
 > **IMPORTANT** Microsoft Graph uses an _eventual consistency_ model. This means, changes are not immediately visible after a write. See [designing for eventual consistency for Microsoft Entra](https://devblogs.microsoft.com/identity/designing-for-eventual-consistency-for-microsoft-entra/) for more details.
 
+## Upgrading to v0.5.0
+
+- v0.5.0 requires version `>= 0.6.0, < 1.0.0` of the `microsoft/msgraph` provider. If your configuration or
+  dependency lock file holds an older version, allow 0.6.0 in your own version constraint and run
+  `terraform init -upgrade`.
+- **Never run the first plan after upgrading with `-refresh=false`.** A normal plan fills in the attributes added by
+  newer provider versions while refreshing. Without the refresh, Terraform replaces invitations, domain
+  verifications and group owner/member collections, which sends the invitations again.
+- Apply the upgrade once **before** you remove invited users or destroy groups. The new destroy behaviour only works
+  once it is in the Terraform state.
+
 ## Configuring Groups
 
 The module can create and manage [security groups and Microsoft 365 groups](https://learn.microsoft.com/en-us/graph/api/resources/group), including [dynamic membership groups](https://learn.microsoft.com/en-us/entra/identity/users/groups-dynamic-membership) via `membership_rule` (requires an Entra ID P1 or higher license). Group owners and members are referenced by their existing Entra ID object ID (GUID) - creating or managing the underlying users is out of scope for this module.

@@ -195,6 +195,8 @@ before, since Microsoft Graph creates the user object synchronously as part of t
 > - `invitation.invited_user_type` (`Guest` or `Member`) controls what kind of user Microsoft Graph creates; this
 >   is separate from `guest_user_role`, which controls the _default_ role Entra ID grants any guest, however
 >   created (see [Configuring the Authorization Policy](#configuring-the-authorization-policy)).
+> - `invitation.customized_message_body` is ignored when a service principal sends the invitation. See
+>   [I notice that the custom message doesn't get included with invitation messages at times](https://learn.microsoft.com/en-us/entra/external-id/troubleshoot#i-notice-that-the-custom-message-doesnt-get-included-with-invitation-messages-at-times)
 
 ```hcl
 users = {

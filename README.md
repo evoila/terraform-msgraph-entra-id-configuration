@@ -43,6 +43,8 @@ This module is under development and currently considered a [minimum viable prod
 
 > **IMPORTANT** Microsoft Graph uses an _eventual consistency_ model. This means, changes are not immediately visible after a write. See [designing for eventual consistency for Microsoft Entra](https://devblogs.microsoft.com/identity/designing-for-eventual-consistency-for-microsoft-entra/) for more details.
 
+##
+
 ## Upgrading to v0.5.0
 
 - v0.5.0 requires version `>= 0.6.0, < 1.0.0` of the `microsoft/msgraph` provider. If your configuration or
@@ -136,6 +138,9 @@ authentication_methods_policy_configuration = {
 
 ## Configuring Users
 
+The module can create and manage [users](https://learn.microsoft.com/en-us/graph/api/resources/user) and assign
+them a curated set of built-in Entra ID directory roles, tenant-wide. Its **primary use-cases** are onboarding of initial tenant admin accounts and the creation of [emergency access (break-glass) accounts](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access). Use the official [Hashicorp AzureAD Terraform provider](https://registry.terraform.io/providers/hashicorp/azuread/) if you require full user-management capabilities.
+
 > **WARNING: Removing a user from `users` deletes their account in Entra ID.**
 >
 > - This applies to directly created and invited users, including an invited user whose account **already existed** in
@@ -164,9 +169,6 @@ authentication_methods_policy_configuration = {
 >   user again.
 > - Deleted accounts can be [restored](https://learn.microsoft.com/en-us/entra/fundamentals/users-restore) for 30 days.
 
-The module can create and manage [users](https://learn.microsoft.com/en-us/graph/api/resources/user) and assign
-them a curated set of built-in Entra ID directory roles, tenant-wide. Its **primary use-cases** are onboarding of initial tenant admin accounts and the creation of [emergency access (break-glass) accounts](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access). Use the official [Hashicorp AzureAD Terraform provider](https://registry.terraform.io/providers/hashicorp/azuread/) if you require full user-management capabilities.
-
 Each entry in `users` is created in one of two mutually exclusive ways:
 
 - **Directly** (set `user_principal_name`) - the module creates the user with a password via Microsoft Graph's
@@ -193,8 +195,10 @@ before, since Microsoft Graph creates the user object synchronously as part of t
 > - Role assignments are always tenant-wide scoped (`directoryScopeId = "/"`); administrative-unit-scoped role
 >   assignments are not supported.
 > - `invitation.invited_user_type` (`Guest` or `Member`) controls what kind of user Microsoft Graph creates; this
->   is separate from `guest_user_role`, which controls the *default* role Entra ID grants any guest, however
+>   is separate from `guest_user_role`, which controls the _default_ role Entra ID grants any guest, however
 >   created (see [Configuring the Authorization Policy](#configuring-the-authorization-policy)).
+> - `invitation.customized_message_body` is ignored when a service principal sends the invitation. See
+>   [I notice that the custom message doesn't get included with invitation messages at times](https://learn.microsoft.com/en-us/entra/external-id/troubleshoot#i-notice-that-the-custom-message-doesnt-get-included-with-invitation-messages-at-times)
 
 ```hcl
 users = {
@@ -773,14 +777,14 @@ Default:
 ### <a name="input_user_passwords"></a> [user\_passwords](#input\_user\_passwords)
 
 Description: A map of initial passwords for the directly-created users in `var.users` (that is, entries without
-`invitation` set), keyed with the same map keys. Kept as a separate, sensitive variable because
-sensitive values cannot be used in `for_each`, which `var.users` is. Defaults to `{}`; any
-directly-created key in `var.users` without a matching entry here gets a random password
-auto-generated instead (see the `random_password.user` resource in `users.tf`). Ignored for entries
+`invitation` set), keyed with the same map keys. Kept as a separate, sensitive variable because  
+sensitive values cannot be used in `for_each`, which `var.users` is. Defaults to `{}`; any  
+directly-created key in `var.users` without a matching entry here gets a random password  
+auto-generated instead (see the `random_password.user` resource in `users.tf`). Ignored for entries  
 with `invitation` set, since invited users authenticate via their home identity.
 - `password` - The initial password for the user. Must not be empty.
 
-These settings only apply at creation: changing, adding or removing an entry for an existing user does not
+These settings only apply at creation: changing, adding or removing an entry for an existing user does not  
 change their password. Passwords, including those of break-glass accounts, must be rotated outside Terraform.
 
 Type:
@@ -795,20 +799,20 @@ Default: `{}`
 
 ### <a name="input_users"></a> [users](#input\_users)
 
-Description: A map of Entra ID users to manage. Defaults to `{}` (no users). Each entry is created in one of two
+Description: A map of Entra ID users to manage. Defaults to `{}` (no users). Each entry is created in one of two  
 mutually exclusive ways:
-- Directly, by setting `user_principal_name` (and `mail_nickname`) - the module creates the user with a
-  password via Microsoft Graph's `/users` endpoint. Initial passwords are supplied via the separate,
-  sensitive `var.user_passwords` variable (kept out of `var.users` because sensitive values cannot be
-  used in `for_each`) - any key here without a matching entry in `var.user_passwords` gets a random
+- Directly, by setting `user_principal_name` (and `mail_nickname`) - the module creates the user with a  
+  password via Microsoft Graph's `/users` endpoint. Initial passwords are supplied via the separate,  
+  sensitive `var.user_passwords` variable (kept out of `var.users` because sensitive values cannot be  
+  used in `for_each`) - any key here without a matching entry in `var.user_passwords` gets a random  
   password auto-generated instead.
 - By invitation, by setting `invitation` - the module creates the user via Microsoft Graph's
-  `/invitations` endpoint (see https://learn.microsoft.com/en-us/graph/api/resources/invitation), which
+  `/invitations` endpoint (see https://learn.microsoft.com/en-us/graph/api/resources/invitation), which  
   e-mails the invitee a redemption link instead of the module assigning a password. Requires
   `var.allow_invites_from != "none"`.
 
-The initial password and `force_change_password_next_sign_in` only apply when a directly created user is
-created. Changing them, or the user's `var.user_passwords` entry, for an existing user has no effect.
+The initial password and `force_change_password_next_sign_in` only apply when a directly created user is  
+created. Changing them, or the user's `var.user_passwords` entry, for an existing user has no effect.  
 Passwords, including those of break-glass accounts, must be rotated outside Terraform.
 
 **Removing a user from this map deletes their account in Entra ID**, however it was created:
@@ -817,16 +821,16 @@ Passwords, including those of break-glass accounts, must be rotated outside Terr
 - Renaming a map key deletes and recreates the user, unless you move the state.
 - Deleted accounts can be restored in Entra ID for 30 days.
 
-All other attributes (`display_name`, `mobile_phone`, `department`, `assigned_roles`, etc.) are managed
+All other attributes (`display_name`, `mobile_phone`, `department`, `assigned_roles`, etc.) are managed  
 identically regardless of which creation mode is used.
 
 An invitation is sent only once. Changes to the message, redirect URL, `invited_user_type` and other
-`invitation` settings have no effect after it is sent. The exception is `invited_user_email_address`: changing
-it replaces the invitation, which invites the new address. A change of only its case or surrounding spaces
-does not. Changing `display_name` or other user properties updates the account without sending another
+`invitation` settings have no effect after it is sent. The exception is `invited_user_email_address`: changing  
+it replaces the invitation, which invites the new address. A change of only its case or surrounding spaces  
+does not. Changing `display_name` or other user properties updates the account without sending another  
 invitation.
 
-The map key is arbitrary; the value supports the
+The map key is arbitrary; the value supports the  
 following attributes:
 - `user_principal_name` - The user's UPN (e.g. `jane.doe@contoso.com`). Must reference a verified domain of the tenant. Required unless `invitation` is set; mutually exclusive with it.
 - `display_name` - The user's display name.

@@ -38,6 +38,12 @@ This module is under development and currently considered a [minimum viable prod
 
 > **IMPORTANT** Microsoft Graph uses an _eventual consistency_ model. This means, changes are not immediately visible after a write. See [designing for eventual consistency for Microsoft Entra](https://devblogs.microsoft.com/identity/designing-for-eventual-consistency-for-microsoft-entra/) for more details.
 
+## Upgrading to v0.5.0
+
+- The initial password of a directly created user is now only set when the account is created. Changing
+  `user_passwords` or `force_change_password_next_sign_in` for an existing user no longer has any effect.
+  Rotate passwords, including those of break-glass accounts, outside Terraform.
+
 ## Configuring Groups
 
 The module can create and manage [security groups and Microsoft 365 groups](https://learn.microsoft.com/en-us/graph/api/resources/group), including [dynamic membership groups](https://learn.microsoft.com/en-us/entra/identity/users/groups-dynamic-membership) via `membership_rule` (requires an Entra ID P1 or higher license). Group owners and members are referenced by their existing Entra ID object ID (GUID) - creating or managing the underlying users is out of scope for this module.
@@ -711,6 +717,9 @@ sensitive values cannot be used in `for_each`, which `var.users` is. Defaults to
 directly-created key in `var.users` without a matching entry here gets a random password  
 auto-generated instead (see the `random_password.user` resource in `users.tf`). Ignored for entries  
 with `invitation` set, since invited users authenticate via their home identity.
+
+These settings only apply at creation: changing, adding or removing an entry for an existing user does not  
+change their password. Passwords, including those of break-glass accounts, must be rotated outside Terraform.
 - `password` - The initial password for the user. Must not be empty.
 
 Type:
@@ -737,6 +746,10 @@ mutually exclusive ways:
   e-mails the invitee a redemption link instead of the module assigning a password. Requires
   `var.allow_invites_from != "none"`.
 
+The initial password and `force_change_password_next_sign_in` only apply when a directly created user is  
+created. Changing them, or the user's `var.user_passwords` entry, for an existing user has no effect.  
+Passwords, including those of break-glass accounts, must be rotated outside Terraform.
+
 All other attributes (`display_name`, `mobile_phone`, `department`, `assigned_roles`, etc.) are managed  
 identically regardless of which creation mode is used. The map key is arbitrary; the value supports the  
 following attributes:
@@ -753,7 +766,7 @@ following attributes:
 - `business_phone` - The user's business phone number. Microsoft Graph models this as a string collection (`businessPhones`), but only ever stores a single number in practice, so this module exposes it as a plain string.
 - `other_mails` - A list of additional e-mail addresses for the user. Defaults to `[]`.
 - `usage_location` - Two-letter ISO 3166 country code, required if the user will be assigned a license.
-- `force_change_password_next_sign_in` - Whether the user must change their password on next sign-in. Only relevant when `invitation` is not set. Defaults to `true`.
+- `force_change_password_next_sign_in` - Whether the user must change their password on next sign-in. Only relevant when `invitation` is not set, and only applied when the user is created. Defaults to `true`.
 - `assigned_roles` - A list of built-in Entra ID role display names to assign to the user tenant-wide. Must be one of the roles known to this module (see `local.directory_role_template_id`). Defaults to `[]`.
 - `invitation` - If set, creates this user by invitation instead of directly. Mutually exclusive with `user_principal_name`.
   - `invited_user_email_address` - The invitee's external e-mail address (their home identity), used to send the invitation.

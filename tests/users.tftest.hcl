@@ -599,3 +599,61 @@ run "invalid_assigned_role" {
     var.users,
   ]
 }
+
+# Test case: the initial password is only set at creation. The next two runs share state.
+run "initial_password_create" {
+  command = apply
+
+  variables {
+    users = {
+      rotate = {
+        user_principal_name = "rotate.user@contoso.com"
+        display_name        = "Rotate User"
+        mail_nickname       = "rotate-user"
+      }
+    }
+    user_passwords = {
+      rotate = {
+        password = "Initial-P@ssw0rd1!"
+      }
+    }
+  }
+
+  assert {
+    condition     = msgraph_resource.users["rotate"].body.passwordProfile.password == "Initial-P@ssw0rd1!"
+    error_message = "A new user must get the configured initial password."
+  }
+}
+
+run "initial_password_is_not_resent_on_later_changes" {
+  command = apply
+
+  variables {
+    users = {
+      rotate = {
+        user_principal_name                = "rotate.user@contoso.com"
+        display_name                       = "Renamed User"
+        mail_nickname                      = "rotate-user"
+        force_change_password_next_sign_in = false
+      }
+    }
+    user_passwords = {
+      rotate = {
+        password = "Changed-P@ssw0rd2!"
+      }
+    }
+  }
+
+  assert {
+    condition = jsonencode(msgraph_resource.users["rotate"].body.passwordProfile) == jsonencode({
+      forceChangePasswordNextSignIn = true
+      password                      = "Initial-P@ssw0rd1!"
+    })
+    error_message = "Changing the password or force_change_password_next_sign_in of an existing user must not change its password profile."
+  }
+
+  assert {
+    condition     = msgraph_resource.users["rotate"].body.displayName == "Renamed User"
+    error_message = "Other properties of a directly created user must still be updated."
+  }
+}

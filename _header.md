@@ -49,6 +49,9 @@ This module is under development and currently considered a [minimum viable prod
 - Groups with owners can now be destroyed. The module no longer removes owners when it destroys a group's owners
   collection, because Microsoft Graph refuses to remove a group's last user owner. You can still replace owners,
   but emptying `owners` now leaves the existing owners in place. To remove them, do so outside Terraform.
+- The initial password of a directly created user is now only set when the account is created. Changing
+  `user_passwords` or `force_change_password_next_sign_in` for an existing user no longer has any effect.
+  Rotate passwords, including those of break-glass accounts, outside Terraform.
 
 ## Configuring Groups
 

@@ -57,8 +57,9 @@ variable "tenant_id" {
 
 variable "enable_security_defaults" {
   type        = bool
-  description = "Enable Entra ID security defaults. Defaults to `true`. See https://learn.microsoft.com/en-us/entra/fundamentals/security-defaults for more details."
+  description = "Whether Entra ID security defaults are enabled. `true` turns them on, `false` turns them off in the tenant. **Warning:** with `false` the tenant loses the baseline MFA protection of security defaults, so enforce MFA with Conditional Access policies or another way. Defaults to `true`. See https://learn.microsoft.com/en-us/entra/fundamentals/security-defaults for more details."
   default     = true
+  nullable    = false
 }
 
 variable "allow_invites_from" {

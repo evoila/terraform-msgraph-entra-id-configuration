@@ -4,7 +4,7 @@ terraform {
   required_providers {
     msgraph = {
       source  = "microsoft/msgraph"
-      version = "~> 0.3"
+      version = ">= 0.6.0, < 1.0.0"
     }
   }
 }

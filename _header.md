@@ -38,6 +38,14 @@ This module is under development and currently considered a [minimum viable prod
 
 ## Upgrading to v0.5.0
 
+- v0.5.0 requires version `>= 0.6.0, < 1.0.0` of the `microsoft/msgraph` provider. If your configuration or
+  dependency lock file holds an older version, allow 0.6.0 in your own version constraint and run
+  `terraform init -upgrade`.
+- **Never run the first plan after upgrading with `-refresh=false`.** A normal plan fills in the attributes added by
+  newer provider versions while refreshing. Without the refresh, Terraform replaces invitations, domain
+  verifications and group owner/member collections, which sends the invitations again.
+- Apply the upgrade once **before** you remove invited users or destroy groups. The new destroy behaviour only works
+  once it is in the Terraform state.
 - An invitation is now sent only once. Renaming an invited user or changing other properties updates the account
   without sending another invitation.
 - Changes to the invitation message, redirect URL, `invited_user_type` and other `invitation` settings have no

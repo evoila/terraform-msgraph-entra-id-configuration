@@ -54,7 +54,9 @@ resource "msgraph_resource" "users" {
 resource "terraform_data" "invited_email" {
   for_each = { for key, user in var.users : key => user if user.invitation != null }
 
-  triggers_replace = each.value.invitation.invited_user_email_address
+  # Normalised, because a change of case or surrounding spaces must not delete the account: the address still leads
+  # to the same person, so the new invitation would return the account that is being deleted.
+  triggers_replace = lower(trimspace(each.value.invitation.invited_user_email_address))
 }
 
 # Invited creation: Microsoft Graph creates the user as a side effect of the invitation and e-mails the

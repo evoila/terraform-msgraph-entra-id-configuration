@@ -115,6 +115,37 @@ run "replace_invitation_without_email_change" {
   }
 }
 
+# Invites go to the same mailbox whatever the case or surrounding spaces of its address, so a replacement would
+# delete the account that the new invitation returns.
+run "recase_invited_email_address" {
+  command = apply
+
+  override_resource {
+    target = msgraph_resource_action.user_invitations
+    values = {
+      output = {
+        all = { invitedUser = { id = "33333333-4444-5555-6666-777777777777" } }
+      }
+    }
+  }
+
+  variables {
+    users = {
+      guest = {
+        display_name = "Renamed Guest"
+        invitation = {
+          invited_user_email_address = " Guest.User@Example.com "
+        }
+      }
+    }
+  }
+
+  assert {
+    condition     = msgraph_resource_action.user_deletions["guest"].resource_url == "users/22222222-3333-4444-5555-666666666666"
+    error_message = "A change of case or surrounding spaces in the email address must not replace the deletion action."
+  }
+}
+
 run "change_invited_email_address" {
   command = apply
 

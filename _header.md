@@ -45,6 +45,14 @@ This module is under development and currently considered a [minimum viable prod
 
 ## Upgrading to v0.5.0
 
+- **`enable_security_defaults = false` now turns security defaults off.** Before v0.5.0 `false` sent nothing to
+  Microsoft Graph, so security defaults could still be on in the tenant. If yours is set to `false`, the next apply
+  turns them off and the tenant loses their baseline MFA protection. Set up
+  [Conditional Access](https://learn.microsoft.com/en-us/entra/identity/conditional-access/overview) policies or
+  another way to enforce MFA first, or set the variable to `true` to keep security defaults. With `false`, the module
+  now also needs the
+  [permissions to update the policy](https://learn.microsoft.com/en-us/graph/api/identitysecuritydefaultsenforcementpolicy-update#permissions).
+  With `true`, the upgrade only moves the resource to a new state address.
 - v0.5.0 requires version `>= 0.6.0, < 1.0.0` of the `microsoft/msgraph` provider. If your configuration or
   dependency lock file holds an older version, allow 0.6.0 in your own version constraint and run
   `terraform init -upgrade`.

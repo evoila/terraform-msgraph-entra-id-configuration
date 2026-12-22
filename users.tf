@@ -15,7 +15,7 @@ resource "random_password" "user" {
   override_special = "!#$%&*()-_=+[]{}<>:?"
 }
 
-# Direct creation: create/update the user via POST /users, with a module-managed password.
+# Direct creation: create/update the user via POST /users, with a module-managed initial password.
 resource "msgraph_resource" "users" {
   for_each = { for key, user in var.users : key => user if user.invitation == null }
 
@@ -42,6 +42,25 @@ resource "msgraph_resource" "users" {
   }
 
   response_export_values = { "all" = "@" }
+
+  lifecycle {
+    # The password is only set at creation. The provider sends a changed nested object in full, so changing
+    # any field of passwordProfile would also resend the password Terraform knows and reset the user's own.
+    ignore_changes = [body.passwordProfile]
+  }
+}
+
+locals {
+  invited_users = { for key, user in var.users : key => user if user.invitation != null }
+}
+
+# The one invitation setting that replaces a sent invitation, see the lifecycle rules below.
+resource "terraform_data" "invited_email" {
+  for_each = local.invited_users
+
+  # Normalised, because a change of case or surrounding spaces must not delete the account: the address still leads
+  # to the same person, so the new invitation would return the account that is being deleted.
+  triggers_replace = lower(trimspace(each.value.invitation.invited_user_email_address))
 }
 
 # Invited creation: Microsoft Graph creates the user as a side effect of the invitation and e-mails the
@@ -56,7 +75,7 @@ resource "msgraph_resource" "users" {
 # msgraph_resource_action has no such read-after-create step - its output comes straight from the POST
 # response - which is also why domain_verify in domains.tf uses the same resource type.
 resource "msgraph_resource_action" "user_invitations" {
-  for_each = { for key, user in var.users : key => user if user.invitation != null }
+  for_each = local.invited_users
 
   resource_url = "invitations"
   method       = "POST"
@@ -77,6 +96,13 @@ resource "msgraph_resource_action" "user_invitations" {
   response_export_values = { "all" = "@" }
 
   lifecycle {
+    # The invitation is frozen once sent: any change to its body would send it again and make the invited
+    # user's object ID unknown during planning, which would delete and re-invite the user once removal
+    # deletes accounts. Do not remove this, see docs/adr/0001-delete-invited-users-on-removal.md.
+    # Only a changed email address replaces the invitation, which invites the new address.
+    ignore_changes       = [body]
+    replace_triggered_by = [terraform_data.invited_email[each.key]]
+
     precondition {
       condition     = var.allow_invites_from != "none"
       error_message = "Invited users cannot be created while allow_invites_from = \"none\"."
@@ -91,6 +117,27 @@ locals {
     { for key, user in msgraph_resource.users : key => user.id },
     { for key, inv in msgraph_resource_action.user_invitations : key => try(inv.output.all.invitedUser.id, null) },
   )
+}
+
+# Delete the invited user's account when they are removed. An invitation has no delete of its own, so without
+# this the account would stay in the tenant. Directly created users need none: msgraph_resource.users deletes them.
+# see docs/adr/0001-delete-invited-users-on-removal.md and https://learn.microsoft.com/en-us/graph/api/user-delete
+resource "msgraph_resource_action" "user_deletions" {
+  for_each = local.invited_users
+
+  resource_url = "users/${local.user_object_id[each.key]}"
+  method       = "DELETE"
+  when         = "destroy"
+
+  response_export_values = { "all" = "@" }
+
+  lifecycle {
+    # Replacing this action deletes the account, so only a changed email address may do it. Without these rules it
+    # would also happen whenever the object ID is unknown during planning, e.g. with -replace on the invitation.
+    # Do not remove them, see docs/adr/0001-delete-invited-users-on-removal.md.
+    ignore_changes       = [resource_url]
+    replace_triggered_by = [terraform_data.invited_email[each.key]]
+  }
 }
 
 # Properties Microsoft Graph doesn't accept on invitation create, applied uniformly to every user
@@ -116,7 +163,12 @@ resource "msgraph_update_resource" "user_properties" {
   }
 
   response_export_values = { "all" = "@" }
-  depends_on             = [msgraph_resource.users, msgraph_resource_action.user_invitations]
+  # Depending on the deletion action makes Terraform destroy this before it deletes the account.
+  depends_on = [
+    msgraph_resource.users,
+    msgraph_resource_action.user_invitations,
+    msgraph_resource_action.user_deletions,
+  ]
 }
 
 # Assign built-in Entra ID roles (tenant-wide scope only) to users, regardless of creation path.
@@ -141,5 +193,10 @@ resource "msgraph_resource" "user_role_assignments" {
   }
 
   response_export_values = { "all" = "@" }
-  depends_on             = [msgraph_resource.users, msgraph_resource_action.user_invitations]
+  # Depending on the deletion action makes Terraform destroy this before it deletes the account.
+  depends_on = [
+    msgraph_resource.users,
+    msgraph_resource_action.user_invitations,
+    msgraph_resource_action.user_deletions,
+  ]
 }

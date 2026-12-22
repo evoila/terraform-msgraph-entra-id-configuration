@@ -57,8 +57,9 @@ variable "tenant_id" {
 
 variable "enable_security_defaults" {
   type        = bool
-  description = "Enable Entra ID security defaults. Defaults to `true`. See https://learn.microsoft.com/en-us/entra/fundamentals/security-defaults for more details."
+  description = "Whether Entra ID security defaults are enabled. `true` turns them on, `false` turns them off in the tenant. **Warning:** with `false` the tenant loses the baseline MFA protection of security defaults, so enforce MFA with Conditional Access policies or another way. Defaults to `true`. See https://learn.microsoft.com/en-us/entra/fundamentals/security-defaults for more details."
   default     = true
+  nullable    = false
 }
 
 variable "allow_invites_from" {
@@ -502,7 +503,7 @@ variable "groups" {
   - `is_assignable_to_role` - Whether the group can be assigned an Entra ID role. Requires `security_enabled = true`, is incompatible with dynamic membership, and requires `visibility = "Private"`. Defaults to `false`.
   - `membership_rule` - The dynamic membership rule, using Microsoft Graph's membership rule syntax. See https://learn.microsoft.com/en-us/entra/identity/users/groups-dynamic-membership. Requires `group_types` to include `"DynamicMembership"` and requires the tenant to have an Entra ID P1 (or higher) license.
   - `membership_rule_processing_state` - Whether the dynamic membership rule is actively processed. Can be `On` or `Paused`. Only relevant when `membership_rule` is set. Defaults to `On`.
-  - `owners` - A list of existing Entra ID object IDs (for example, user object IDs) to set as group owners. This list is fully reconciled on every `terraform apply` (object IDs not listed here are removed as owners). Defaults to `[]`.
+  - `owners` - A list of existing Entra ID object IDs (for example, user object IDs) to set as group owners. This list is fully reconciled on every `terraform apply` (object IDs not listed here are removed as owners), so owners can be replaced. However, emptying `owners` leaves the existing owners in place. Defaults to `[]`.
   - `members` - A list of existing Entra ID object IDs to set as group members. This list is fully reconciled on every `terraform apply` (object IDs not listed here are removed as members). Not valid together with `membership_rule`, since dynamic group membership is computed by Microsoft Graph. Defaults to `[]`.
   DESCRIPTION
 
@@ -607,8 +608,26 @@ variable "users" {
     e-mails the invitee a redemption link instead of the module assigning a password. Requires
     `var.allow_invites_from != "none"`.
 
+  The initial password and `force_change_password_next_sign_in` only apply when a directly created user is
+  created. Changing them, or the user's `var.user_passwords` entry, for an existing user has no effect.
+  Passwords, including those of break-glass accounts, must be rotated outside Terraform.
+
+  **Removing a user from this map deletes their account in Entra ID**, however it was created:
+  - This includes an invited user whose account already existed in the tenant before the module invited them.
+  - Changing `invited_user_email_address` deletes the old account and invites the new address.
+  - Renaming a map key deletes and recreates the user, unless you move the state.
+  - Deleted accounts can be restored in Entra ID for 30 days.
+
   All other attributes (`display_name`, `mobile_phone`, `department`, `assigned_roles`, etc.) are managed
-  identically regardless of which creation mode is used. The map key is arbitrary; the value supports the
+  identically regardless of which creation mode is used.
+
+  An invitation is sent only once. Changes to the message, redirect URL, `invited_user_type` and other
+  `invitation` settings have no effect after it is sent. The exception is `invited_user_email_address`: changing
+  it replaces the invitation, which invites the new address. A change of only its case or surrounding spaces
+  does not. Changing `display_name` or other user properties updates the account without sending another
+  invitation.
+
+  The map key is arbitrary; the value supports the
   following attributes:
   - `user_principal_name` - The user's UPN (e.g. `jane.doe@contoso.com`). Must reference a verified domain of the tenant. Required unless `invitation` is set; mutually exclusive with it.
   - `display_name` - The user's display name.
@@ -623,10 +642,10 @@ variable "users" {
   - `business_phone` - The user's business phone number. Microsoft Graph models this as a string collection (`businessPhones`), but only ever stores a single number in practice, so this module exposes it as a plain string.
   - `other_mails` - A list of additional e-mail addresses for the user. Defaults to `[]`.
   - `usage_location` - Two-letter ISO 3166 country code, required if the user will be assigned a license.
-  - `force_change_password_next_sign_in` - Whether the user must change their password on next sign-in. Only relevant when `invitation` is not set. Defaults to `true`.
+  - `force_change_password_next_sign_in` - Whether the user must change their password on next sign-in. Only relevant when `invitation` is not set, and only applied when the user is created. Defaults to `true`.
   - `assigned_roles` - A list of built-in Entra ID role display names to assign to the user tenant-wide. Must be one of the roles known to this module (see `local.directory_role_template_id`). Defaults to `[]`.
   - `invitation` - If set, creates this user by invitation instead of directly. Mutually exclusive with `user_principal_name`.
-    - `invited_user_email_address` - The invitee's external e-mail address (their home identity), used to send the invitation.
+    - `invited_user_email_address` - The invitee's external e-mail address (their home identity), used to send the invitation. No two entries may use the same address, ignoring case and surrounding spaces.
     - `invited_user_type` - The type of user to create: `Guest` or `Member`. Defaults to `Guest`.
     - `invite_redirect_url` - URL the invitee is redirected to after redeeming the invitation. Defaults to `https://myapplications.microsoft.com/`.
     - `send_invitation_message` - Whether Microsoft Graph should send the invitation e-mail. Defaults to `true`.
@@ -638,6 +657,14 @@ variable "users" {
   validation {
     condition     = alltrue([for k, v in var.users : (v.user_principal_name != null) != (v.invitation != null)])
     error_message = "Each users[*] must set exactly one of user_principal_name or invitation."
+  }
+
+  validation {
+    # Two entries with one address share one account, so removing either of them would delete it.
+    condition = length(distinct([
+      for k, v in var.users : lower(trimspace(v.invitation.invited_user_email_address)) if v.invitation != null
+    ])) == length([for k, v in var.users : k if v.invitation != null])
+    error_message = "Each users[*].invitation.invited_user_email_address must be unique, ignoring case and surrounding spaces."
   }
 
   validation {
@@ -731,6 +758,9 @@ variable "user_passwords" {
   auto-generated instead (see the `random_password.user` resource in `users.tf`). Ignored for entries
   with `invitation` set, since invited users authenticate via their home identity.
   - `password` - The initial password for the user. Must not be empty.
+
+  These settings only apply at creation: changing, adding or removing an entry for an existing user does not
+  change their password. Passwords, including those of break-glass accounts, must be rotated outside Terraform.
   DESCRIPTION
 
   validation {

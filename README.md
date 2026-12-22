@@ -6,31 +6,36 @@ This Terraform module is designed to simplify Entra ID tenant configuration, inc
 
 ## Features
 
-- ✅ Configure basic [organization settings](https://learn.microsoft.com/en-us/graph/api/resources/organization).
-- 🟦 Configure [users](https://learn.microsoft.com/en-us/graph/api/resources/user) (create/update, built-in Entra role assignment). See below for current limitations.
-- 🟦 Configure [groups](https://learn.microsoft.com/en-us/graph/api/resources/group) (security and Microsoft 365 groups, including dynamic membership) and their owners/members. See below for current limitations.
-- ✅ Configure the [authorization policy](https://learn.microsoft.com/en-us/graph/api/resources/authorizationpolicy).
-- ✅ Enable or disable [security defaults](https://learn.microsoft.com/en-us/entra/fundamentals/security-defaults).
-- Configure [authentication methods policies](https://learn.microsoft.com/en-us/graph/api/resources/authenticationmethodspolicies-overview):
-  - ✅ [Email](https://learn.microsoft.com/en-us/graph/api/resources/emailauthenticationmethodconfiguration)
-  - 🔲 [External MFA](https://learn.microsoft.com/en-us/graph/api/resources/externalauthenticationmethodconfiguration)
-  - ✅ [FIDO2](https://learn.microsoft.com/en-us/graph/api/resources/fido2authenticationmethodconfiguration)
-  - ✅ [Microsoft Authenticator](https://learn.microsoft.com/en-us/graph/api/resources/microsoftauthenticatorauthenticationmethodconfiguration)
-  - ✅ [QR code pin](https://learn.microsoft.com/en-us/graph/api/resources/qrcodepinauthenticationmethodconfiguration)
-  - 🔲 [SMS](https://learn.microsoft.com/en-us/graph/api/resources/smsauthenticationmethodconfiguration)
-  - 🔲 [Temporary Access Pass](https://learn.microsoft.com/en-us/graph/api/resources/temporaryaccesspassauthenticationmethodconfiguration) (TAP)
-  - ✅ [Software OATH](https://learn.microsoft.com/en-us/graph/api/resources/softwareoathauthenticationmethodconfiguration)
-  - 🔲 [Verifiable credentials](https://learn.microsoft.com/en-us/graph/api/resources/verifiablecredentialsauthenticationmethodconfiguration)
-  - 🔲 [Voice](https://learn.microsoft.com/en-us/graph/api/resources/voiceauthenticationmethodconfiguration)
-  - 🔲 [X509 certificate](https://learn.microsoft.com/en-us/graph/api/resources/voiceauthenticationmethodconfiguration)
-- ✅ Configure [custom domains](https://learn.microsoft.com/en-us/graph/api/resources/domain).
-- 🟦 Configure [access reviews](https://learn.microsoft.com/en-us/graph/api/resources/accessreviewsv2-overview). See below for current limitations.
+### Implemented features
 
-> **NOTICE**
->
-> - ✅ feature is implemented
-> - 🟦 feature is partially implemented (e.g. not all MS graph properties exposed yet)
-> - 🔲 feature will be implemented in a future release
+- Configure basic [organization settings](https://learn.microsoft.com/en-us/graph/api/resources/organization).
+- Configure the [authorization policy](https://learn.microsoft.com/en-us/graph/api/resources/authorizationpolicy).
+- Enable or disable [security defaults](https://learn.microsoft.com/en-us/entra/fundamentals/security-defaults).
+- Configure [authentication methods policies](https://learn.microsoft.com/en-us/graph/api/resources/authenticationmethodspolicies-overview):
+  - [Email](https://learn.microsoft.com/en-us/graph/api/resources/emailauthenticationmethodconfiguration)
+  - [FIDO2](https://learn.microsoft.com/en-us/graph/api/resources/fido2authenticationmethodconfiguration)
+  - [Microsoft Authenticator](https://learn.microsoft.com/en-us/graph/api/resources/microsoftauthenticatorauthenticationmethodconfiguration)
+  - [QR code pin](https://learn.microsoft.com/en-us/graph/api/resources/qrcodepinauthenticationmethodconfiguration)
+  - [SMS](https://learn.microsoft.com/en-us/graph/api/resources/smsauthenticationmethodconfiguration)
+  - [Software OATH](https://learn.microsoft.com/en-us/graph/api/resources/softwareoathauthenticationmethodconfiguration)
+- Configure [custom domains](https://learn.microsoft.com/en-us/graph/api/resources/domain).
+
+### Partially implemented features
+
+The following features are not yet fully implemented, e.g. not all MS graph properties exposed yet - see below for current limitations:
+
+- Configure [users](https://learn.microsoft.com/en-us/graph/api/resources/user) (create/update, built-in Entra role assignment)
+- Configure [groups](https://learn.microsoft.com/en-us/graph/api/resources/group) (security and Microsoft 365 groups, including dynamic membership) and their owners/members
+- Configure [access reviews](https://learn.microsoft.com/en-us/graph/api/resources/accessreviewsv2-overview)
+
+### Planned features
+
+- Configure [authentication methods policies](https://learn.microsoft.com/en-us/graph/api/resources/authenticationmethodspolicies-overview):
+  - [External MFA](https://learn.microsoft.com/en-us/graph/api/resources/externalauthenticationmethodconfiguration)
+  - [Temporary Access Pass](https://learn.microsoft.com/en-us/graph/api/resources/temporaryaccesspassauthenticationmethodconfiguration) (TAP)
+  - [Verifiable credentials](https://learn.microsoft.com/en-us/graph/api/resources/verifiablecredentialsauthenticationmethodconfiguration)
+  - [Voice](https://learn.microsoft.com/en-us/graph/api/resources/voiceauthenticationmethodconfiguration)
+  - [X509 certificate](https://learn.microsoft.com/en-us/graph/api/resources/voiceauthenticationmethodconfiguration)
 
 ## Limitations
 
@@ -38,13 +43,54 @@ This module is under development and currently considered a [minimum viable prod
 
 > **IMPORTANT** Microsoft Graph uses an _eventual consistency_ model. This means, changes are not immediately visible after a write. See [designing for eventual consistency for Microsoft Entra](https://devblogs.microsoft.com/identity/designing-for-eventual-consistency-for-microsoft-entra/) for more details.
 
+##
+
+## Upgrading to v0.5.0
+
+- **`enable_security_defaults = false` now turns security defaults off.** Before v0.5.0 `false` sent nothing to
+  Microsoft Graph, so security defaults could still be on in the tenant. If yours is set to `false`, the next apply
+  turns them off and the tenant loses their baseline MFA protection. Set up
+  [Conditional Access](https://learn.microsoft.com/en-us/entra/identity/conditional-access/overview) policies or
+  another way to enforce MFA first, or set the variable to `true` to keep security defaults. With `false`, the module
+  now also needs the
+  [permissions to update the policy](https://learn.microsoft.com/en-us/graph/api/identitysecuritydefaultsenforcementpolicy-update#permissions).
+  With `true`, the upgrade only moves the resource to a new state address.
+- v0.5.0 requires version `>= 0.6.0, < 1.0.0` of the `microsoft/msgraph` provider. If your configuration or
+  dependency lock file holds an older version, allow 0.6.0 in your own version constraint and run
+  `terraform init -upgrade`.
+- **Never run the first plan after upgrading with `-refresh=false`.** A normal plan fills in the attributes added by
+  newer provider versions while refreshing. Without the refresh, Terraform replaces invitations, domain
+  verifications and group owner/member collections, which sends the invitations again.
+- Apply the upgrade once **before** you remove invited users or destroy groups. The new destroy behaviour only works
+  once it is in the Terraform state.
+- **Don't change any `invited_user_email_address` in the apply that upgrades to v0.5.0.** The change is silently
+  ignored, in that apply and in all later ones: nobody is invited and the old account stays. Upgrade and apply first,
+  then change the address. Do not change it back after such an apply, because that deletes the account.
+- Two entries in `users` can no longer use the same invited email address, ignoring case and surrounding spaces.
+  Remove the extra entry before the first apply of the upgrade, which leaves the account in place.
+- Groups with owners can now be destroyed. The module no longer removes owners when it destroys a group's owners
+  collection, because Microsoft Graph refuses to remove a group's last user owner. You can still replace owners,
+  but emptying `owners` now leaves the existing owners in place. To remove them, do so outside Terraform.
+- The initial password of a directly created user is now only set when the account is created. Changing
+  `user_passwords` or `force_change_password_next_sign_in` for an existing user no longer has any effect.
+  Rotate passwords, including those of break-glass accounts, outside Terraform.
+- An invitation is now sent only once. Renaming an invited user or changing other properties updates the account
+  without sending another invitation.
+- Changes to the invitation message, redirect URL, `invited_user_type` and other `invitation` settings have no
+  effect after sending. Only a changed `invited_user_email_address` replaces the invitation and invites the new
+  address. A change of only its case or surrounding spaces does not.
+- **Removing an invited user from `users` now deletes their account**, including an account that existed before the
+  invitation. Before v0.5.0 the account stayed in the tenant. Changing `invited_user_email_address` also deletes the
+  old account. The first apply after upgrading only adds resources for existing invited users, it does not invite or
+  delete anyone. See the warning under [Configuring Users](#configuring-users).
+
 ## Configuring Groups
 
 The module can create and manage [security groups and Microsoft 365 groups](https://learn.microsoft.com/en-us/graph/api/resources/group), including [dynamic membership groups](https://learn.microsoft.com/en-us/entra/identity/users/groups-dynamic-membership) via `membership_rule` (requires an Entra ID P1 or higher license). Group owners and members are referenced by their existing Entra ID object ID (GUID) - creating or managing the underlying users is out of scope for this module.
 
 > **NOTE**
 >
-> - Group membership (`owners`/`members`) is fully reconciled on every `terraform apply`: object IDs removed from the list are removed from the group in Entra ID, and any added are added. If members are also managed by another process (for example manually, or via a dynamic membership rule), do not list them here to avoid Terraform reverting out-of-band changes.
+> - Group membership (`owners`/`members`) is fully reconciled on every `terraform apply`: object IDs removed from the list are removed from the group in Entra ID, and any added are added. Owners can be replaced, but emptying `owners` leaves the existing owners in place; emptying `members` removes all members. If members are also managed by another process (for example manually, or via a dynamic membership rule), do not list them here to avoid Terraform reverting out-of-band changes.
 > - Since owners are attached after group creation rather than at creation time, there is a brief window where a newly created group has no owner ("anonymously owned" in Microsoft Graph terms). Configure at least one owner for any group that needs to be manageable afterwards.
 
 Here is an example of a security group and a dynamic Microsoft 365 group:
@@ -103,13 +149,42 @@ authentication_methods_policy_configuration = {
 The module can create and manage [users](https://learn.microsoft.com/en-us/graph/api/resources/user) and assign
 them a curated set of built-in Entra ID directory roles, tenant-wide. Its **primary use-cases** are onboarding of initial tenant admin accounts and the creation of [emergency access (break-glass) accounts](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access). Use the official [Hashicorp AzureAD Terraform provider](https://registry.terraform.io/providers/hashicorp/azuread/) if you require full user-management capabilities.
 
+> **WARNING: Removing a user from `users` deletes their account in Entra ID.**
+>
+> - This applies to directly created and invited users, including an invited user whose account **already existed** in
+>   the tenant before the module invited them. Listing someone in `users` hands their account to the module.
+> - Changing `invited_user_email_address` deletes the old account and invites the new address. This also happens if the
+>   address is not known until apply, so set it to a value that is known during planning.
+> - Switching an entry between `user_principal_name` and `invitation` deletes the account and creates a new one.
+> - Renaming a map key in `users` deletes and recreates the user, unless you move the state. Before you apply, rename
+>   the key in `user_passwords` too, and move every resource of that key with `terraform state mv` (or `moved` blocks).
+>   All addresses are inside this module, for example `module.<name>.msgraph_resource.users["<key>"]`:
+>   - all users: `msgraph_update_resource.user_properties["<key>"]` and, for each assigned role,
+>     `msgraph_resource.user_role_assignments["<key>:<role name>"]`
+>   - directly created users: `msgraph_resource.users["<key>"]` and, without a `user_passwords` entry,
+>     `random_password.user["<key>"]`
+>   - invited users: `terraform_data.invited_email["<key>"]`, `msgraph_resource_action.user_invitations["<key>"]` and
+>     `msgraph_resource_action.user_deletions["<key>"]`
+> - Renaming the key of an invited user without moving the state can even lose the new entry's account: the new
+>   invitation can run before the old account is deleted. It then returns that account, which is deleted afterwards.
+>   Restore the deleted account if this happens.
+> - Using `-replace` or `terraform taint` on `msgraph_resource_action.user_deletions` or `terraform_data.invited_email`
+>   deletes the account.
+> - If an invited user's account is deleted outside Terraform and invited again, the module still holds the old object
+>   ID. Removing the entry would then leave the new account in place. To fix this, run
+>   `terraform state rm 'module.<name>.msgraph_resource_action.user_deletions["<key>"]'` and then
+>   `terraform apply -replace='module.<name>.msgraph_resource_action.user_invitations["<key>"]'`. This invites the
+>   user again.
+> - Deleted accounts can be [restored](https://learn.microsoft.com/en-us/entra/fundamentals/users-restore) for 30 days.
+
 Each entry in `users` is created in one of two mutually exclusive ways:
 
 - **Directly** (set `user_principal_name`) - the module creates the user with a password via Microsoft Graph's
   `/users` endpoint. Initial passwords are supplied via the separate, sensitive `user_passwords` variable rather
   than `users` itself, since sensitive values cannot be used in `for_each`. Any user without a matching entry in
-  `user_passwords` gets a random password auto-generated instead - the generated value is available (per user)
-  via the `users_details` output.
+  `user_passwords` gets a random password auto-generated instead. The module does not output the generated
+  value; it is only stored in the Terraform state. If you need to know a user's initial password, supply it in
+  `user_passwords`.
 - **By invitation** (set `invitation`) - the module creates the user via Microsoft Graph's
   [invitation resource](https://learn.microsoft.com/en-us/graph/api/resources/invitation), which e-mails the
   invitee a redemption link instead of the module assigning a password. Requires `allow_invites_from != "none"`
@@ -128,8 +203,10 @@ before, since Microsoft Graph creates the user object synchronously as part of t
 > - Role assignments are always tenant-wide scoped (`directoryScopeId = "/"`); administrative-unit-scoped role
 >   assignments are not supported.
 > - `invitation.invited_user_type` (`Guest` or `Member`) controls what kind of user Microsoft Graph creates; this
->   is separate from `guest_user_role`, which controls the *default* role Entra ID grants any guest, however
+>   is separate from `guest_user_role`, which controls the _default_ role Entra ID grants any guest, however
 >   created (see [Configuring the Authorization Policy](#configuring-the-authorization-policy)).
+> - `invitation.customized_message_body` is ignored when a service principal sends the invitation. See
+>   [I notice that the custom message doesn't get included with invitation messages at times](https://learn.microsoft.com/en-us/entra/external-id/troubleshoot#i-notice-that-the-custom-message-doesnt-get-included-with-invitation-messages-at-times)
 
 ```hcl
 users = {
@@ -228,7 +305,7 @@ The following requirements are needed by this module:
 
 - <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) (>= 1.9, < 2.0)
 
-- <a name="requirement_msgraph"></a> [msgraph](#requirement\_msgraph) (>= 0.3.0)
+- <a name="requirement_msgraph"></a> [msgraph](#requirement\_msgraph) (>= 0.6.0, < 1.0.0)
 
 - <a name="requirement_random"></a> [random](#requirement\_random) (>= 3.6.0)
 
@@ -242,6 +319,7 @@ The following resources are used by this module:
 - [msgraph_resource.user_role_assignments](https://registry.terraform.io/providers/microsoft/msgraph/latest/docs/resources/resource) (resource)
 - [msgraph_resource.users](https://registry.terraform.io/providers/microsoft/msgraph/latest/docs/resources/resource) (resource)
 - [msgraph_resource_action.domain_verify](https://registry.terraform.io/providers/microsoft/msgraph/latest/docs/resources/resource_action) (resource)
+- [msgraph_resource_action.user_deletions](https://registry.terraform.io/providers/microsoft/msgraph/latest/docs/resources/resource_action) (resource)
 - [msgraph_resource_action.user_invitations](https://registry.terraform.io/providers/microsoft/msgraph/latest/docs/resources/resource_action) (resource)
 - [msgraph_resource_collection.group_members](https://registry.terraform.io/providers/microsoft/msgraph/latest/docs/resources/resource_collection) (resource)
 - [msgraph_resource_collection.group_owners](https://registry.terraform.io/providers/microsoft/msgraph/latest/docs/resources/resource_collection) (resource)
@@ -254,6 +332,7 @@ The following resources are used by this module:
 - [msgraph_update_resource.groups_update](https://registry.terraform.io/providers/microsoft/msgraph/latest/docs/resources/update_resource) (resource)
 - [msgraph_update_resource.user_properties](https://registry.terraform.io/providers/microsoft/msgraph/latest/docs/resources/update_resource) (resource)
 - [random_password.user](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/password) (resource)
+- [terraform_data.invited_email](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) (resource)
 - [msgraph_resource.domain_verification_records](https://registry.terraform.io/providers/microsoft/msgraph/latest/docs/data-sources/resource) (data source)
 - [msgraph_resource.domains](https://registry.terraform.io/providers/microsoft/msgraph/latest/docs/data-sources/resource) (data source)
 - [msgraph_resource.groups](https://registry.terraform.io/providers/microsoft/msgraph/latest/docs/data-sources/resource) (data source)
@@ -637,7 +716,7 @@ Default: `{}`
 
 ### <a name="input_enable_security_defaults"></a> [enable\_security\_defaults](#input\_enable\_security\_defaults)
 
-Description: Enable Entra ID security defaults. Defaults to `true`. See https://learn.microsoft.com/en-us/entra/fundamentals/security-defaults for more details.
+Description: Whether Entra ID security defaults are enabled. `true` turns them on, `false` turns them off in the tenant. **Warning:** with `false` the tenant loses the baseline MFA protection of security defaults, so enforce MFA with Conditional Access policies or another way. Defaults to `true`. See https://learn.microsoft.com/en-us/entra/fundamentals/security-defaults for more details.
 
 Type: `bool`
 
@@ -656,7 +735,7 @@ Description: A map of Entra ID groups to manage. Defaults to `{}` (no groups). T
 - `is_assignable_to_role` - Whether the group can be assigned an Entra ID role. Requires `security_enabled = true`, is incompatible with dynamic membership, and requires `visibility = "Private"`. Defaults to `false`.
 - `membership_rule` - The dynamic membership rule, using Microsoft Graph's membership rule syntax. See https://learn.microsoft.com/en-us/entra/identity/users/groups-dynamic-membership. Requires `group_types` to include `"DynamicMembership"` and requires the tenant to have an Entra ID P1 (or higher) license.
 - `membership_rule_processing_state` - Whether the dynamic membership rule is actively processed. Can be `On` or `Paused`. Only relevant when `membership_rule` is set. Defaults to `On`.
-- `owners` - A list of existing Entra ID object IDs (for example, user object IDs) to set as group owners. This list is fully reconciled on every `terraform apply` (object IDs not listed here are removed as owners). Defaults to `[]`.
+- `owners` - A list of existing Entra ID object IDs (for example, user object IDs) to set as group owners. This list is fully reconciled on every `terraform apply` (object IDs not listed here are removed as owners), so owners can be replaced. However, emptying `owners` leaves the existing owners in place. Defaults to `[]`.
 - `members` - A list of existing Entra ID object IDs to set as group members. This list is fully reconciled on every `terraform apply` (object IDs not listed here are removed as members). Not valid together with `membership_rule`, since dynamic group membership is computed by Microsoft Graph. Defaults to `[]`.
 
 Type:
@@ -713,6 +792,9 @@ auto-generated instead (see the `random_password.user` resource in `users.tf`). 
 with `invitation` set, since invited users authenticate via their home identity.
 - `password` - The initial password for the user. Must not be empty.
 
+These settings only apply at creation: changing, adding or removing an entry for an existing user does not  
+change their password. Passwords, including those of break-glass accounts, must be rotated outside Terraform.
+
 Type:
 
 ```hcl
@@ -737,8 +819,26 @@ mutually exclusive ways:
   e-mails the invitee a redemption link instead of the module assigning a password. Requires
   `var.allow_invites_from != "none"`.
 
+The initial password and `force_change_password_next_sign_in` only apply when a directly created user is  
+created. Changing them, or the user's `var.user_passwords` entry, for an existing user has no effect.  
+Passwords, including those of break-glass accounts, must be rotated outside Terraform.
+
+**Removing a user from this map deletes their account in Entra ID**, however it was created:
+- This includes an invited user whose account already existed in the tenant before the module invited them.
+- Changing `invited_user_email_address` deletes the old account and invites the new address.
+- Renaming a map key deletes and recreates the user, unless you move the state.
+- Deleted accounts can be restored in Entra ID for 30 days.
+
 All other attributes (`display_name`, `mobile_phone`, `department`, `assigned_roles`, etc.) are managed  
-identically regardless of which creation mode is used. The map key is arbitrary; the value supports the  
+identically regardless of which creation mode is used.
+
+An invitation is sent only once. Changes to the message, redirect URL, `invited_user_type` and other
+`invitation` settings have no effect after it is sent. The exception is `invited_user_email_address`: changing  
+it replaces the invitation, which invites the new address. A change of only its case or surrounding spaces  
+does not. Changing `display_name` or other user properties updates the account without sending another  
+invitation.
+
+The map key is arbitrary; the value supports the  
 following attributes:
 - `user_principal_name` - The user's UPN (e.g. `jane.doe@contoso.com`). Must reference a verified domain of the tenant. Required unless `invitation` is set; mutually exclusive with it.
 - `display_name` - The user's display name.
@@ -753,10 +853,10 @@ following attributes:
 - `business_phone` - The user's business phone number. Microsoft Graph models this as a string collection (`businessPhones`), but only ever stores a single number in practice, so this module exposes it as a plain string.
 - `other_mails` - A list of additional e-mail addresses for the user. Defaults to `[]`.
 - `usage_location` - Two-letter ISO 3166 country code, required if the user will be assigned a license.
-- `force_change_password_next_sign_in` - Whether the user must change their password on next sign-in. Only relevant when `invitation` is not set. Defaults to `true`.
+- `force_change_password_next_sign_in` - Whether the user must change their password on next sign-in. Only relevant when `invitation` is not set, and only applied when the user is created. Defaults to `true`.
 - `assigned_roles` - A list of built-in Entra ID role display names to assign to the user tenant-wide. Must be one of the roles known to this module (see `local.directory_role_template_id`). Defaults to `[]`.
 - `invitation` - If set, creates this user by invitation instead of directly. Mutually exclusive with `user_principal_name`.
-  - `invited_user_email_address` - The invitee's external e-mail address (their home identity), used to send the invitation.
+  - `invited_user_email_address` - The invitee's external e-mail address (their home identity), used to send the invitation. No two entries may use the same address, ignoring case and surrounding spaces.
   - `invited_user_type` - The type of user to create: `Guest` or `Member`. Defaults to `Guest`.
   - `invite_redirect_url` - URL the invitee is redirected to after redeeming the invitation. Defaults to `https://myapplications.microsoft.com/`.
   - `send_invitation_message` - Whether Microsoft Graph should send the invitation e-mail. Defaults to `true`.

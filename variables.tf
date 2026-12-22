@@ -502,7 +502,7 @@ variable "groups" {
   - `is_assignable_to_role` - Whether the group can be assigned an Entra ID role. Requires `security_enabled = true`, is incompatible with dynamic membership, and requires `visibility = "Private"`. Defaults to `false`.
   - `membership_rule` - The dynamic membership rule, using Microsoft Graph's membership rule syntax. See https://learn.microsoft.com/en-us/entra/identity/users/groups-dynamic-membership. Requires `group_types` to include `"DynamicMembership"` and requires the tenant to have an Entra ID P1 (or higher) license.
   - `membership_rule_processing_state` - Whether the dynamic membership rule is actively processed. Can be `On` or `Paused`. Only relevant when `membership_rule` is set. Defaults to `On`.
-  - `owners` - A list of existing Entra ID object IDs (for example, user object IDs) to set as group owners. This list is fully reconciled on every `terraform apply` (object IDs not listed here are removed as owners). Defaults to `[]`.
+  - `owners` - A list of existing Entra ID object IDs (for example, user object IDs) to set as group owners. This list is fully reconciled on every `terraform apply` (object IDs not listed here are removed as owners), so owners can be replaced. However, emptying `owners` leaves the existing owners in place. Defaults to `[]`.
   - `members` - A list of existing Entra ID object IDs to set as group members. This list is fully reconciled on every `terraform apply` (object IDs not listed here are removed as members). Not valid together with `membership_rule`, since dynamic group membership is computed by Microsoft Graph. Defaults to `[]`.
   DESCRIPTION
 

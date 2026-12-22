@@ -79,11 +79,14 @@ resource "msgraph_update_resource" "group_membership_rule" {
 # Reconcile group owners: msgraph_resource_collection adds missing and removes extra reference
 # entries, which is the provider's documented approach for child reference collections such as
 # /groups/{id}/owners/$ref. See https://registry.terraform.io/providers/microsoft/msgraph/latest/docs/resources/resource_collection
+# skip_destroy: Graph refuses to remove a group's last user owner, which would block destroying the group.
+# Deleting the group drops the ownership anyway. See https://learn.microsoft.com/en-us/graph/api/group-delete-owners
 resource "msgraph_resource_collection" "group_owners" {
   for_each = { for key, group in var.groups : key => group if length(group.owners) > 0 }
 
   url           = "groups/${msgraph_resource.groups[each.key].id}/owners/$ref"
   reference_ids = each.value.owners
+  skip_destroy  = true
 
   response_export_values = { "all" = "@" }
   depends_on             = [msgraph_resource.groups]

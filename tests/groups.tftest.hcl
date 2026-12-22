@@ -189,6 +189,55 @@ run "test_group_owners_and_members_attachment" {
   }
 }
 
+# Test case: Graph refuses to remove a group's last user owner, so destroying the owners collection must
+# not remove any owners (deleting the group drops the ownership anyway). Members must still be removed,
+# because emptying `members` has to revoke access.
+run "test_owners_are_not_removed_on_destroy" {
+  command = apply
+
+  variables {
+    groups = {
+      owned = {
+        display_name  = "Owned Group"
+        mail_nickname = "owned-group"
+        owners        = ["11111111-1111-1111-1111-111111111111"]
+        members       = ["22222222-2222-2222-2222-222222222222"]
+      }
+    }
+  }
+
+  assert {
+    condition     = msgraph_resource_collection.group_owners["owned"].skip_destroy == true
+    error_message = "The owners collection must skip removing owners on destroy."
+  }
+
+  assert {
+    condition     = msgraph_resource_collection.group_members["owned"].skip_destroy != true
+    error_message = "The members collection must keep removing members on destroy."
+  }
+}
+
+# Test case: replacing owners on an existing group still sends the new owner list
+run "test_owners_can_be_replaced" {
+  command = apply
+
+  variables {
+    groups = {
+      owned = {
+        display_name  = "Owned Group"
+        mail_nickname = "owned-group"
+        owners        = ["33333333-3333-3333-3333-333333333333"]
+        members       = ["22222222-2222-2222-2222-222222222222"]
+      }
+    }
+  }
+
+  assert {
+    condition     = jsonencode(msgraph_resource_collection.group_owners["owned"].reference_ids) == jsonencode(["33333333-3333-3333-3333-333333333333"])
+    error_message = "The owners collection must hold the replacement owner."
+  }
+}
+
 # Test case: properties that Microsoft Graph only allows setting at creation (groupTypes,
 # mailEnabled, isAssignableToRole) must never be re-sent in a later PATCH, even if the caller
 # changes them in configuration - Graph rejects such a request with a 400 Bad Request. This

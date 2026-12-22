@@ -46,6 +46,9 @@ This module is under development and currently considered a [minimum viable prod
   verifications and group owner/member collections, which sends the invitations again.
 - Apply the upgrade once **before** you remove invited users or destroy groups. The new destroy behaviour only works
   once it is in the Terraform state.
+- Groups with owners can now be destroyed. The module no longer removes owners when it destroys a group's owners
+  collection, because Microsoft Graph refuses to remove a group's last user owner. You can still replace owners,
+  but emptying `owners` now leaves the existing owners in place. To remove them, do so outside Terraform.
 
 ## Configuring Groups
 
@@ -53,7 +56,7 @@ The module can create and manage [security groups and Microsoft 365 groups](http
 
 > **NOTE**
 >
-> - Group membership (`owners`/`members`) is fully reconciled on every `terraform apply`: object IDs removed from the list are removed from the group in Entra ID, and any added are added. If members are also managed by another process (for example manually, or via a dynamic membership rule), do not list them here to avoid Terraform reverting out-of-band changes.
+> - Group membership (`owners`/`members`) is fully reconciled on every `terraform apply`: object IDs removed from the list are removed from the group in Entra ID, and any added are added. Owners can be replaced, but emptying `owners` leaves the existing owners in place; emptying `members` removes all members. If members are also managed by another process (for example manually, or via a dynamic membership rule), do not list them here to avoid Terraform reverting out-of-band changes.
 > - Since owners are attached after group creation rather than at creation time, there is a brief window where a newly created group has no owner ("anonymously owned" in Microsoft Graph terms). Configure at least one owner for any group that needs to be manageable afterwards.
 
 Here is an example of a security group and a dynamic Microsoft 365 group:

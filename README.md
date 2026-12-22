@@ -48,6 +48,9 @@ This module is under development and currently considered a [minimum viable prod
   verifications and group owner/member collections, which sends the invitations again.
 - Apply the upgrade once **before** you remove invited users or destroy groups. The new destroy behaviour only works
   once it is in the Terraform state.
+- Groups with owners can now be destroyed. The module no longer removes owners when it destroys a group's owners
+  collection, because Microsoft Graph refuses to remove a group's last user owner. You can still replace owners,
+  but emptying `owners` now leaves the existing owners in place. To remove them, do so outside Terraform.
 
 ## Configuring Groups
 
@@ -55,7 +58,7 @@ The module can create and manage [security groups and Microsoft 365 groups](http
 
 > **NOTE**
 >
-> - Group membership (`owners`/`members`) is fully reconciled on every `terraform apply`: object IDs removed from the list are removed from the group in Entra ID, and any added are added. If members are also managed by another process (for example manually, or via a dynamic membership rule), do not list them here to avoid Terraform reverting out-of-band changes.
+> - Group membership (`owners`/`members`) is fully reconciled on every `terraform apply`: object IDs removed from the list are removed from the group in Entra ID, and any added are added. Owners can be replaced, but emptying `owners` leaves the existing owners in place; emptying `members` removes all members. If members are also managed by another process (for example manually, or via a dynamic membership rule), do not list them here to avoid Terraform reverting out-of-band changes.
 > - Since owners are attached after group creation rather than at creation time, there is a brief window where a newly created group has no owner ("anonymously owned" in Microsoft Graph terms). Configure at least one owner for any group that needs to be manageable afterwards.
 
 Here is an example of a security group and a dynamic Microsoft 365 group:
@@ -667,7 +670,7 @@ Description: A map of Entra ID groups to manage. Defaults to `{}` (no groups). T
 - `is_assignable_to_role` - Whether the group can be assigned an Entra ID role. Requires `security_enabled = true`, is incompatible with dynamic membership, and requires `visibility = "Private"`. Defaults to `false`.
 - `membership_rule` - The dynamic membership rule, using Microsoft Graph's membership rule syntax. See https://learn.microsoft.com/en-us/entra/identity/users/groups-dynamic-membership. Requires `group_types` to include `"DynamicMembership"` and requires the tenant to have an Entra ID P1 (or higher) license.
 - `membership_rule_processing_state` - Whether the dynamic membership rule is actively processed. Can be `On` or `Paused`. Only relevant when `membership_rule` is set. Defaults to `On`.
-- `owners` - A list of existing Entra ID object IDs (for example, user object IDs) to set as group owners. This list is fully reconciled on every `terraform apply` (object IDs not listed here are removed as owners). Defaults to `[]`.
+- `owners` - A list of existing Entra ID object IDs (for example, user object IDs) to set as group owners. This list is fully reconciled on every `terraform apply` (object IDs not listed here are removed as owners), so owners can be replaced. However, emptying `owners` leaves the existing owners in place. Defaults to `[]`.
 - `members` - A list of existing Entra ID object IDs to set as group members. This list is fully reconciled on every `terraform apply` (object IDs not listed here are removed as members). Not valid together with `membership_rule`, since dynamic group membership is computed by Microsoft Graph. Defaults to `[]`.
 
 Type:

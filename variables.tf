@@ -756,10 +756,10 @@ variable "user_passwords" {
   directly-created key in `var.users` without a matching entry here gets a random password
   auto-generated instead (see the `random_password.user` resource in `users.tf`). Ignored for entries
   with `invitation` set, since invited users authenticate via their home identity.
+  - `password` - The initial password for the user. Must not be empty.
 
   These settings only apply at creation: changing, adding or removing an entry for an existing user does not
   change their password. Passwords, including those of break-glass accounts, must be rotated outside Terraform.
-  - `password` - The initial password for the user. Must not be empty.
   DESCRIPTION
 
   validation {

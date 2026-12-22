@@ -48,6 +48,11 @@ This module is under development and currently considered a [minimum viable prod
   verifications and group owner/member collections, which sends the invitations again.
 - Apply the upgrade once **before** you remove invited users or destroy groups. The new destroy behaviour only works
   once it is in the Terraform state.
+- **Don't change any `invited_user_email_address` in the apply that upgrades to v0.5.0.** The change is silently
+  ignored, in that apply and in all later ones: nobody is invited and the old account stays. Upgrade and apply first,
+  then change the address. Do not change it back after such an apply, because that deletes the account.
+- Two entries in `users` can no longer use the same invited email address, ignoring case and surrounding spaces.
+  Remove the extra entry before the first apply of the upgrade, which leaves the account in place.
 - Groups with owners can now be destroyed. The module no longer removes owners when it destroys a group's owners
   collection, because Microsoft Graph refuses to remove a group's last user owner. You can still replace owners,
   but emptying `owners` now leaves the existing owners in place. To remove them, do so outside Terraform.
@@ -58,7 +63,7 @@ This module is under development and currently considered a [minimum viable prod
   without sending another invitation.
 - Changes to the invitation message, redirect URL, `invited_user_type` and other `invitation` settings have no
   effect after sending. Only a changed `invited_user_email_address` replaces the invitation and invites the new
-  address.
+  address. A change of only its case or surrounding spaces does not.
 - **Removing an invited user from `users` now deletes their account**, including an account that existed before the
   invitation. Before v0.5.0 the account stayed in the tenant. Changing `invited_user_email_address` also deletes the
   old account. The first apply after upgrading only adds resources for existing invited users, it does not invite or
@@ -133,10 +138,25 @@ authentication_methods_policy_configuration = {
 > - Changing `invited_user_email_address` deletes the old account and invites the new address. This also happens if the
 >   address is not known until apply, so set it to a value that is known during planning.
 > - Switching an entry between `user_principal_name` and `invitation` deletes the account and creates a new one.
-> - Renaming a map key in `users` deletes and recreates the user, unless you move the state. Move every resource of that
->   key with `terraform state mv` before you apply, in particular `msgraph_resource_action.user_deletions`: left under
->   the old key, it deletes the account.
-> - Using `-replace` on `msgraph_resource_action.user_deletions` or `terraform_data.invited_email` deletes the account.
+> - Renaming a map key in `users` deletes and recreates the user, unless you move the state. Before you apply, rename
+>   the key in `user_passwords` too, and move every resource of that key with `terraform state mv` (or `moved` blocks).
+>   All addresses are inside this module, for example `module.<name>.msgraph_resource.users["<key>"]`:
+>   - all users: `msgraph_update_resource.user_properties["<key>"]` and, for each assigned role,
+>     `msgraph_resource.user_role_assignments["<key>:<role name>"]`
+>   - directly created users: `msgraph_resource.users["<key>"]` and, without a `user_passwords` entry,
+>     `random_password.user["<key>"]`
+>   - invited users: `terraform_data.invited_email["<key>"]`, `msgraph_resource_action.user_invitations["<key>"]` and
+>     `msgraph_resource_action.user_deletions["<key>"]`
+> - Renaming the key of an invited user without moving the state can even lose the new entry's account: the new
+>   invitation can run before the old account is deleted. It then returns that account, which is deleted afterwards.
+>   Restore the deleted account if this happens.
+> - Using `-replace` or `terraform taint` on `msgraph_resource_action.user_deletions` or `terraform_data.invited_email`
+>   deletes the account.
+> - If an invited user's account is deleted outside Terraform and invited again, the module still holds the old object
+>   ID. Removing the entry would then leave the new account in place. To fix this, run
+>   `terraform state rm 'module.<name>.msgraph_resource_action.user_deletions["<key>"]'` and then
+>   `terraform apply -replace='module.<name>.msgraph_resource_action.user_invitations["<key>"]'`. This invites the
+>   user again.
 > - Deleted accounts can be [restored](https://learn.microsoft.com/en-us/entra/fundamentals/users-restore) for 30 days.
 
 The module can create and manage [users](https://learn.microsoft.com/en-us/graph/api/resources/user) and assign
@@ -752,10 +772,10 @@ sensitive values cannot be used in `for_each`, which `var.users` is. Defaults to
 directly-created key in `var.users` without a matching entry here gets a random password  
 auto-generated instead (see the `random_password.user` resource in `users.tf`). Ignored for entries  
 with `invitation` set, since invited users authenticate via their home identity.
+- `password` - The initial password for the user. Must not be empty.
 
 These settings only apply at creation: changing, adding or removing an entry for an existing user does not  
 change their password. Passwords, including those of break-glass accounts, must be rotated outside Terraform.
-- `password` - The initial password for the user. Must not be empty.
 
 Type:
 
@@ -796,8 +816,9 @@ identically regardless of which creation mode is used.
 
 An invitation is sent only once. Changes to the message, redirect URL, `invited_user_type` and other
 `invitation` settings have no effect after it is sent. The exception is `invited_user_email_address`: changing  
-it replaces the invitation, which invites the new address. Changing `display_name` or other user properties  
-updates the account without sending another invitation.
+it replaces the invitation, which invites the new address. A change of only its case or surrounding spaces  
+does not. Changing `display_name` or other user properties updates the account without sending another  
+invitation.
 
 The map key is arbitrary; the value supports the  
 following attributes:
@@ -817,7 +838,7 @@ following attributes:
 - `force_change_password_next_sign_in` - Whether the user must change their password on next sign-in. Only relevant when `invitation` is not set, and only applied when the user is created. Defaults to `true`.
 - `assigned_roles` - A list of built-in Entra ID role display names to assign to the user tenant-wide. Must be one of the roles known to this module (see `local.directory_role_template_id`). Defaults to `[]`.
 - `invitation` - If set, creates this user by invitation instead of directly. Mutually exclusive with `user_principal_name`.
-  - `invited_user_email_address` - The invitee's external e-mail address (their home identity), used to send the invitation.
+  - `invited_user_email_address` - The invitee's external e-mail address (their home identity), used to send the invitation. No two entries may use the same address, ignoring case and surrounding spaces.
   - `invited_user_type` - The type of user to create: `Guest` or `Member`. Defaults to `Guest`.
   - `invite_redirect_url` - URL the invitee is redirected to after redeeming the invitation. Defaults to `https://myapplications.microsoft.com/`.
   - `send_invitation_message` - Whether Microsoft Graph should send the invitation e-mail. Defaults to `true`.

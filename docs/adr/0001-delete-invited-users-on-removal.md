@@ -23,6 +23,11 @@ Microsoft Graph has no endpoint to read an invitation back, so the deletion is a
   change to the invitation body, including `display_name`, re-sends the invitation and makes the user ID unknown during
   planning. That replaces the delete action, which deletes the guest and invites them again under a new object ID,
   losing their group memberships and roles.
+- The delete action ignores changes to its URL and is replaced only together with the invitation on a changed email
+  address. This keeps `-replace` on the invitation, or a change to any of its other arguments, from deleting the
+  account. Do not remove these lifecycle rules either. The action keeps the object ID it was created with: if the
+  account is deleted outside Terraform and invited again, remove the delete action from state so that the next apply
+  creates it for the new account.
 - Only a changed `invited_user_email_address` replaces the invitation: the old account is deleted and the new address is
   invited. Changes to the message, redirect URL or `invited_user_type` have no effect once the invitation is sent.
 - Entra ID keeps deleted users for 30 days, during which they can be restored.

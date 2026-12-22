@@ -57,6 +57,10 @@ This module is under development and currently considered a [minimum viable prod
 - Changes to the invitation message, redirect URL, `invited_user_type` and other `invitation` settings have no
   effect after sending. Only a changed `invited_user_email_address` replaces the invitation and invites the new
   address.
+- **Removing an invited user from `users` now deletes their account**, including an account that existed before the
+  invitation. Before v0.5.0 the account stayed in the tenant. Changing `invited_user_email_address` also deletes the
+  old account. The first apply after upgrading only adds resources for existing invited users, it does not invite or
+  delete anyone. See the warning under [Configuring Users](#configuring-users).
 
 ## Configuring Groups
 
@@ -119,6 +123,19 @@ authentication_methods_policy_configuration = {
 ```
 
 ## Configuring Users
+
+> **WARNING: Removing a user from `users` deletes their account in Entra ID.**
+>
+> - This applies to directly created and invited users, including an invited user whose account **already existed** in
+>   the tenant before the module invited them. Listing someone in `users` hands their account to the module.
+> - Changing `invited_user_email_address` deletes the old account and invites the new address. This also happens if the
+>   address is not known until apply, so set it to a value that is known during planning.
+> - Switching an entry between `user_principal_name` and `invitation` deletes the account and creates a new one.
+> - Renaming a map key in `users` deletes and recreates the user, unless you move the state. Move every resource of that
+>   key with `terraform state mv` before you apply, in particular `msgraph_resource_action.user_deletions`: left under
+>   the old key, it deletes the account.
+> - Using `-replace` on `msgraph_resource_action.user_deletions` or `terraform_data.invited_email` deletes the account.
+> - Deleted accounts can be [restored](https://learn.microsoft.com/en-us/entra/fundamentals/users-restore) for 30 days.
 
 The module can create and manage [users](https://learn.microsoft.com/en-us/graph/api/resources/user) and assign
 them a curated set of built-in Entra ID directory roles, tenant-wide. Its **primary use-cases** are onboarding of initial tenant admin accounts and the creation of [emergency access (break-glass) accounts](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access). Use the official [Hashicorp AzureAD Terraform provider](https://registry.terraform.io/providers/hashicorp/azuread/) if you require full user-management capabilities.

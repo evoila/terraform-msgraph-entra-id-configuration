@@ -49,6 +49,11 @@ This module is under development and currently considered a [minimum viable prod
 - The initial password of a directly created user is now only set when the account is created. Changing
   `user_passwords` or `force_change_password_next_sign_in` for an existing user no longer has any effect.
   Rotate passwords, including those of break-glass accounts, outside Terraform.
+- An invitation is now sent only once. Renaming an invited user or changing other properties updates the account
+  without sending another invitation.
+- Changes to the invitation message, redirect URL, `invited_user_type` and other `invitation` settings have no
+  effect after sending. Only a changed `invited_user_email_address` replaces the invitation and invites the new
+  address.
 
 ## Configuring Groups
 

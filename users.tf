@@ -44,6 +44,13 @@ resource "msgraph_resource" "users" {
   response_export_values = { "all" = "@" }
 }
 
+# The one invitation setting that replaces a sent invitation, see the lifecycle rules below.
+resource "terraform_data" "invited_email" {
+  for_each = { for key, user in var.users : key => user if user.invitation != null }
+
+  triggers_replace = each.value.invitation.invited_user_email_address
+}
+
 # Invited creation: Microsoft Graph creates the user as a side effect of the invitation and e-mails the
 # invitee a redemption link, rather than the module assigning a password.
 # see https://learn.microsoft.com/en-us/graph/api/resources/invitation
@@ -77,6 +84,13 @@ resource "msgraph_resource_action" "user_invitations" {
   response_export_values = { "all" = "@" }
 
   lifecycle {
+    # The invitation is frozen once sent: any change to its body would send it again and make the invited
+    # user's object ID unknown during planning, which would delete and re-invite the user once removal
+    # deletes accounts. Do not remove this, see docs/adr/0001-delete-invited-users-on-removal.md.
+    # Only a changed email address replaces the invitation, which invites the new address.
+    ignore_changes       = [body]
+    replace_triggered_by = [terraform_data.invited_email[each.key]]
+
     precondition {
       condition     = var.allow_invites_from != "none"
       error_message = "Invited users cannot be created while allow_invites_from = \"none\"."

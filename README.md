@@ -38,6 +38,14 @@ This module is under development and currently considered a [minimum viable prod
 
 > **IMPORTANT** Microsoft Graph uses an _eventual consistency_ model. This means, changes are not immediately visible after a write. See [designing for eventual consistency for Microsoft Entra](https://devblogs.microsoft.com/identity/designing-for-eventual-consistency-for-microsoft-entra/) for more details.
 
+## Upgrading to v0.5.0
+
+- An invitation is now sent only once. Renaming an invited user or changing other properties updates the account
+  without sending another invitation.
+- Changes to the invitation message, redirect URL, `invited_user_type` and other `invitation` settings have no
+  effect after sending. Only a changed `invited_user_email_address` replaces the invitation and invites the new
+  address.
+
 ## Configuring Groups
 
 The module can create and manage [security groups and Microsoft 365 groups](https://learn.microsoft.com/en-us/graph/api/resources/group), including [dynamic membership groups](https://learn.microsoft.com/en-us/entra/identity/users/groups-dynamic-membership) via `membership_rule` (requires an Entra ID P1 or higher license). Group owners and members are referenced by their existing Entra ID object ID (GUID) - creating or managing the underlying users is out of scope for this module.
@@ -254,6 +262,7 @@ The following resources are used by this module:
 - [msgraph_update_resource.groups_update](https://registry.terraform.io/providers/microsoft/msgraph/latest/docs/resources/update_resource) (resource)
 - [msgraph_update_resource.user_properties](https://registry.terraform.io/providers/microsoft/msgraph/latest/docs/resources/update_resource) (resource)
 - [random_password.user](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/password) (resource)
+- [terraform_data.invited_email](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) (resource)
 - [msgraph_resource.domain_verification_records](https://registry.terraform.io/providers/microsoft/msgraph/latest/docs/data-sources/resource) (data source)
 - [msgraph_resource.domains](https://registry.terraform.io/providers/microsoft/msgraph/latest/docs/data-sources/resource) (data source)
 - [msgraph_resource.groups](https://registry.terraform.io/providers/microsoft/msgraph/latest/docs/data-sources/resource) (data source)
@@ -738,7 +747,14 @@ mutually exclusive ways:
   `var.allow_invites_from != "none"`.
 
 All other attributes (`display_name`, `mobile_phone`, `department`, `assigned_roles`, etc.) are managed  
-identically regardless of which creation mode is used. The map key is arbitrary; the value supports the  
+identically regardless of which creation mode is used.
+
+An invitation is sent only once. Changes to the message, redirect URL, `invited_user_type` and other
+`invitation` settings have no effect after it is sent. The exception is `invited_user_email_address`: changing  
+it replaces the invitation, which invites the new address. Changing `display_name` or other user properties  
+updates the account without sending another invitation.
+
+The map key is arbitrary; the value supports the  
 following attributes:
 - `user_principal_name` - The user's UPN (e.g. `jane.doe@contoso.com`). Must reference a verified domain of the tenant. Required unless `invitation` is set; mutually exclusive with it.
 - `display_name` - The user's display name.

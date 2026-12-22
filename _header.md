@@ -36,6 +36,14 @@ This module is under development and currently considered a [minimum viable prod
 
 > **IMPORTANT** Microsoft Graph uses an _eventual consistency_ model. This means, changes are not immediately visible after a write. See [designing for eventual consistency for Microsoft Entra](https://devblogs.microsoft.com/identity/designing-for-eventual-consistency-for-microsoft-entra/) for more details.
 
+## Upgrading to v0.5.0
+
+- An invitation is now sent only once. Renaming an invited user or changing other properties updates the account
+  without sending another invitation.
+- Changes to the invitation message, redirect URL, `invited_user_type` and other `invitation` settings have no
+  effect after sending. Only a changed `invited_user_email_address` replaces the invitation and invites the new
+  address.
+
 ## Configuring Groups
 
 The module can create and manage [security groups and Microsoft 365 groups](https://learn.microsoft.com/en-us/graph/api/resources/group), including [dynamic membership groups](https://learn.microsoft.com/en-us/entra/identity/users/groups-dynamic-membership) via `membership_rule` (requires an Entra ID P1 or higher license). Group owners and members are referenced by their existing Entra ID object ID (GUID) - creating or managing the underlying users is out of scope for this module.

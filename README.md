@@ -54,6 +54,11 @@ This module is under development and currently considered a [minimum viable prod
 - The initial password of a directly created user is now only set when the account is created. Changing
   `user_passwords` or `force_change_password_next_sign_in` for an existing user no longer has any effect.
   Rotate passwords, including those of break-glass accounts, outside Terraform.
+- An invitation is now sent only once. Renaming an invited user or changing other properties updates the account
+  without sending another invitation.
+- Changes to the invitation message, redirect URL, `invited_user_type` and other `invitation` settings have no
+  effect after sending. Only a changed `invited_user_email_address` replaces the invitation and invites the new
+  address.
 
 ## Configuring Groups
 
@@ -271,6 +276,7 @@ The following resources are used by this module:
 - [msgraph_update_resource.groups_update](https://registry.terraform.io/providers/microsoft/msgraph/latest/docs/resources/update_resource) (resource)
 - [msgraph_update_resource.user_properties](https://registry.terraform.io/providers/microsoft/msgraph/latest/docs/resources/update_resource) (resource)
 - [random_password.user](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/password) (resource)
+- [terraform_data.invited_email](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) (resource)
 - [msgraph_resource.domain_verification_records](https://registry.terraform.io/providers/microsoft/msgraph/latest/docs/data-sources/resource) (data source)
 - [msgraph_resource.domains](https://registry.terraform.io/providers/microsoft/msgraph/latest/docs/data-sources/resource) (data source)
 - [msgraph_resource.groups](https://registry.terraform.io/providers/microsoft/msgraph/latest/docs/data-sources/resource) (data source)
@@ -762,7 +768,14 @@ created. Changing them, or the user's `var.user_passwords` entry, for an existin
 Passwords, including those of break-glass accounts, must be rotated outside Terraform.
 
 All other attributes (`display_name`, `mobile_phone`, `department`, `assigned_roles`, etc.) are managed  
-identically regardless of which creation mode is used. The map key is arbitrary; the value supports the  
+identically regardless of which creation mode is used.
+
+An invitation is sent only once. Changes to the message, redirect URL, `invited_user_type` and other
+`invitation` settings have no effect after it is sent. The exception is `invited_user_email_address`: changing  
+it replaces the invitation, which invites the new address. Changing `display_name` or other user properties  
+updates the account without sending another invitation.
+
+The map key is arbitrary; the value supports the  
 following attributes:
 - `user_principal_name` - The user's UPN (e.g. `jane.doe@contoso.com`). Must reference a verified domain of the tenant. Required unless `invitation` is set; mutually exclusive with it.
 - `display_name` - The user's display name.

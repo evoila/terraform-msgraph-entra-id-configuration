@@ -612,7 +612,14 @@ variable "users" {
   Passwords, including those of break-glass accounts, must be rotated outside Terraform.
 
   All other attributes (`display_name`, `mobile_phone`, `department`, `assigned_roles`, etc.) are managed
-  identically regardless of which creation mode is used. The map key is arbitrary; the value supports the
+  identically regardless of which creation mode is used.
+
+  An invitation is sent only once. Changes to the message, redirect URL, `invited_user_type` and other
+  `invitation` settings have no effect after it is sent. The exception is `invited_user_email_address`: changing
+  it replaces the invitation, which invites the new address. Changing `display_name` or other user properties
+  updates the account without sending another invitation.
+
+  The map key is arbitrary; the value supports the
   following attributes:
   - `user_principal_name` - The user's UPN (e.g. `jane.doe@contoso.com`). Must reference a verified domain of the tenant. Required unless `invitation` is set; mutually exclusive with it.
   - `display_name` - The user's display name.

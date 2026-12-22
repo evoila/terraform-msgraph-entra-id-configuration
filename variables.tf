@@ -622,8 +622,9 @@ variable "users" {
 
   An invitation is sent only once. Changes to the message, redirect URL, `invited_user_type` and other
   `invitation` settings have no effect after it is sent. The exception is `invited_user_email_address`: changing
-  it replaces the invitation, which invites the new address. Changing `display_name` or other user properties
-  updates the account without sending another invitation.
+  it replaces the invitation, which invites the new address. A change of only its case or surrounding spaces
+  does not. Changing `display_name` or other user properties updates the account without sending another
+  invitation.
 
   The map key is arbitrary; the value supports the
   following attributes:
@@ -643,7 +644,7 @@ variable "users" {
   - `force_change_password_next_sign_in` - Whether the user must change their password on next sign-in. Only relevant when `invitation` is not set, and only applied when the user is created. Defaults to `true`.
   - `assigned_roles` - A list of built-in Entra ID role display names to assign to the user tenant-wide. Must be one of the roles known to this module (see `local.directory_role_template_id`). Defaults to `[]`.
   - `invitation` - If set, creates this user by invitation instead of directly. Mutually exclusive with `user_principal_name`.
-    - `invited_user_email_address` - The invitee's external e-mail address (their home identity), used to send the invitation.
+    - `invited_user_email_address` - The invitee's external e-mail address (their home identity), used to send the invitation. No two entries may use the same address, ignoring case and surrounding spaces.
     - `invited_user_type` - The type of user to create: `Guest` or `Member`. Defaults to `Guest`.
     - `invite_redirect_url` - URL the invitee is redirected to after redeeming the invitation. Defaults to `https://myapplications.microsoft.com/`.
     - `send_invitation_message` - Whether Microsoft Graph should send the invitation e-mail. Defaults to `true`.
@@ -655,6 +656,14 @@ variable "users" {
   validation {
     condition     = alltrue([for k, v in var.users : (v.user_principal_name != null) != (v.invitation != null)])
     error_message = "Each users[*] must set exactly one of user_principal_name or invitation."
+  }
+
+  validation {
+    # Two entries with one address share one account, so removing either of them would delete it.
+    condition = length(distinct([
+      for k, v in var.users : lower(trimspace(v.invitation.invited_user_email_address)) if v.invitation != null
+    ])) == length([for k, v in var.users : k if v.invitation != null])
+    error_message = "Each users[*].invitation.invited_user_email_address must be unique, ignoring case and surrounding spaces."
   }
 
   validation {
@@ -747,10 +756,10 @@ variable "user_passwords" {
   directly-created key in `var.users` without a matching entry here gets a random password
   auto-generated instead (see the `random_password.user` resource in `users.tf`). Ignored for entries
   with `invitation` set, since invited users authenticate via their home identity.
+  - `password` - The initial password for the user. Must not be empty.
 
   These settings only apply at creation: changing, adding or removing an entry for an existing user does not
   change their password. Passwords, including those of break-glass accounts, must be rotated outside Terraform.
-  - `password` - The initial password for the user. Must not be empty.
   DESCRIPTION
 
   validation {

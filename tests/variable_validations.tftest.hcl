@@ -90,3 +90,28 @@ run "invalid_guest_user_role" {
     var.guest_user_role,
   ]
 }
+
+run "invalid_users_duplicate_invited_email_address" {
+  command = plan
+
+  variables {
+    users = {
+      first = {
+        display_name = "First"
+        invitation = {
+          invited_user_email_address = "Guest.User@example.com"
+        }
+      }
+      second = {
+        display_name = "Second"
+        invitation = {
+          invited_user_email_address = " guest.user@example.com "
+        }
+      }
+    }
+  }
+
+  expect_failures = [
+    var.users,
+  ]
+}

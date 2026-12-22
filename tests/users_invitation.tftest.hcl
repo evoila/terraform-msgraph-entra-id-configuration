@@ -43,6 +43,16 @@ run "invite_user" {
     condition     = msgraph_resource_action.user_invitations["guest"].body.invitedUserDisplayName == "Guest User"
     error_message = "The invitation must be sent with the configured display name."
   }
+
+  assert {
+    condition     = msgraph_resource_action.user_deletions["guest"].resource_url == "users/22222222-3333-4444-5555-666666666666"
+    error_message = "Removing an invited user must delete the account the invitation returned, not the invitation."
+  }
+
+  assert {
+    condition     = msgraph_resource_action.user_deletions["guest"].method == "DELETE" && msgraph_resource_action.user_deletions["guest"].when == "destroy"
+    error_message = "The account must be deleted only when the invited user is destroyed."
+  }
 }
 
 run "rename_invited_user" {
@@ -70,8 +80,52 @@ run "rename_invited_user" {
   }
 }
 
+# The invitation is replaced without a changed email address, as `-replace` would do. The overridden ID makes a
+# replaced deletion action visible: it would take over the new ID, after deleting the account it targeted before.
+run "replace_invitation_without_email_change" {
+  command = apply
+
+  plan_options {
+    replace = [msgraph_resource_action.user_invitations["guest"]]
+  }
+
+  override_resource {
+    target = msgraph_resource_action.user_invitations
+    values = {
+      output = {
+        all = { invitedUser = { id = "33333333-4444-5555-6666-777777777777" } }
+      }
+    }
+  }
+
+  variables {
+    users = {
+      guest = {
+        display_name = "Renamed Guest"
+        invitation = {
+          invited_user_email_address = "guest.user@example.com"
+        }
+      }
+    }
+  }
+
+  assert {
+    condition     = msgraph_resource_action.user_deletions["guest"].resource_url == "users/22222222-3333-4444-5555-666666666666"
+    error_message = "Only a changed email address may replace the deletion action, because replacing it deletes the account."
+  }
+}
+
 run "change_invited_email_address" {
   command = apply
+
+  override_resource {
+    target = msgraph_resource_action.user_invitations
+    values = {
+      output = {
+        all = { invitedUser = { id = "44444444-5555-6666-7777-888888888888" } }
+      }
+    }
+  }
 
   variables {
     users = {
@@ -87,5 +141,10 @@ run "change_invited_email_address" {
   assert {
     condition     = msgraph_resource_action.user_invitations["guest"].body.invitedUserEmailAddress == "new.address@example.com"
     error_message = "A changed email address must invite the new address."
+  }
+
+  assert {
+    condition     = msgraph_resource_action.user_deletions["guest"].resource_url == "users/44444444-5555-6666-7777-888888888888"
+    error_message = "A changed email address must replace the deletion action, so that it targets the new account."
   }
 }

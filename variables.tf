@@ -611,6 +611,12 @@ variable "users" {
   created. Changing them, or the user's `var.user_passwords` entry, for an existing user has no effect.
   Passwords, including those of break-glass accounts, must be rotated outside Terraform.
 
+  **Removing a user from this map deletes their account in Entra ID**, however it was created:
+  - This includes an invited user whose account already existed in the tenant before the module invited them.
+  - Changing `invited_user_email_address` deletes the old account and invites the new address.
+  - Renaming a map key deletes and recreates the user, unless you move the state.
+  - Deleted accounts can be restored in Entra ID for 30 days.
+
   All other attributes (`display_name`, `mobile_phone`, `department`, `assigned_roles`, etc.) are managed
   identically regardless of which creation mode is used.
 

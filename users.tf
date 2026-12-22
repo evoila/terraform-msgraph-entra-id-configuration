@@ -113,6 +113,25 @@ locals {
   )
 }
 
+# Delete the invited user's account when they are removed. An invitation has no delete of its own, so without
+# this the account would stay in the tenant. Directly created users need none: msgraph_resource.users deletes them.
+# see docs/adr/0001-delete-invited-users-on-removal.md and https://learn.microsoft.com/en-us/graph/api/user-delete
+resource "msgraph_resource_action" "user_deletions" {
+  for_each = { for key, user in var.users : key => user if user.invitation != null }
+
+  resource_url = "users/${local.user_object_id[each.key]}"
+  method       = "DELETE"
+  when         = "destroy"
+
+  lifecycle {
+    # Replacing this action deletes the account, so only a changed email address may do it. Without these rules it
+    # would also happen whenever the object ID is unknown during planning, e.g. with -replace on the invitation.
+    # Do not remove them, see docs/adr/0001-delete-invited-users-on-removal.md.
+    ignore_changes       = [resource_url]
+    replace_triggered_by = [terraform_data.invited_email[each.key]]
+  }
+}
+
 # Properties Microsoft Graph doesn't accept on invitation create, applied uniformly to every user
 # (regardless of creation path) so invited users get the same ongoing property management as
 # directly-created ones, not just a one-time set at creation.
@@ -136,7 +155,12 @@ resource "msgraph_update_resource" "user_properties" {
   }
 
   response_export_values = { "all" = "@" }
-  depends_on             = [msgraph_resource.users, msgraph_resource_action.user_invitations]
+  # Depending on the deletion action makes Terraform destroy this before it deletes the account.
+  depends_on = [
+    msgraph_resource.users,
+    msgraph_resource_action.user_invitations,
+    msgraph_resource_action.user_deletions,
+  ]
 }
 
 # Assign built-in Entra ID roles (tenant-wide scope only) to users, regardless of creation path.
@@ -161,5 +185,10 @@ resource "msgraph_resource" "user_role_assignments" {
   }
 
   response_export_values = { "all" = "@" }
-  depends_on             = [msgraph_resource.users, msgraph_resource_action.user_invitations]
+  # Depending on the deletion action makes Terraform destroy this before it deletes the account.
+  depends_on = [
+    msgraph_resource.users,
+    msgraph_resource_action.user_invitations,
+    msgraph_resource_action.user_deletions,
+  ]
 }

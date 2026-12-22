@@ -54,6 +54,11 @@ run "test_user_create_minimal" {
     condition     = jsonencode(msgraph_resource.users["jane"].body.businessPhones) == jsonencode([])
     error_message = "businessPhones must be an empty list when business_phone is not set."
   }
+
+  assert {
+    condition     = length(msgraph_resource_action.user_deletions) == 0
+    error_message = "A directly created user must get no deletion action, its user resource already deletes the account."
+  }
 }
 
 # Test case: a user create with all optional attributes populated

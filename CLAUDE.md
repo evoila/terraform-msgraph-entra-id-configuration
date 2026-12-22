@@ -6,10 +6,13 @@ best practices through the `microsoft/msgraph` provider.
 ## Commands
 
 ```sh
-terraform test                                         # all tests, mocked provider, no tenant needed
-terraform test -filter=tests/organization.tftest.hcl   # one test file
+terraform test -var-file=tests/tests.tfvars            # all tests, mocked provider, no tenant needed
+terraform test -var-file=tests/tests.tfvars -filter=tests/organization.tftest.hcl   # one test file
 terraform-docs -c .terraform-docs.yml .                # regenerate README.md docs block
 ```
+
+On Windows, `-filter` needs a backslash (`'-filter=tests\organization.tftest.hcl'`). With a forward slash no test
+runs, and Terraform still reports success.
 
 `terraform apply` from the repo root hits a **real** dev tenant through the gitignored `test.auto.tfvars`;
 verify changes with `terraform test`.
